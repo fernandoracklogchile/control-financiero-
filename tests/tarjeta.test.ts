@@ -30,6 +30,17 @@ describe("tarjeta: dedup por hash", () => {
   });
 });
 
+describe("tarjeta: una tarjeta pertenece a una sola sociedad", () => {
+  it("si el N° ya existe, el nuevo estado se asigna a la misma sociedad (no se duplica la tarjeta)", () => {
+    const db = mkDb();
+    insertarTarjeta(db, 1, tp("5779", "2026-01-26"), "h1"); // primero a RACKLOG
+    const r2 = insertarTarjeta(db, 2, tp("5779", "2026-02-23"), "h2"); // se intenta a AFD
+    expect(r2.sociedad_id).toBe(1); // forzado a la sociedad existente de la tarjeta
+    const socs = db.prepare("SELECT DISTINCT sociedad_id FROM tarjeta_estados WHERE n_tarjeta='5779'").all();
+    expect(socs.length).toBe(1);
+  });
+});
+
 describe("tarjeta: cobertura por tarjeta y mes", () => {
   it("marca los meses con estado cargado y lista faltantes por tarjeta", () => {
     const db = mkDb();

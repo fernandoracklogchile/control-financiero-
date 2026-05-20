@@ -1,22 +1,25 @@
 import type { Database } from "better-sqlite3";
 import type { TarjetaParsed } from "./parserTarjeta.js";
 
-export interface InsertTarjetaResult { ok: boolean; estado_id: number; movimientos: number; duplicado: boolean; }
+export interface InsertTarjetaResult { ok: boolean; estado_id: number; movimientos: number; duplicado: boolean; sociedad_id: number; }
 
 export function insertarTarjeta(db: Database, sociedadId: number, p: TarjetaParsed, hash: string): InsertTarjetaResult {
   return db.transaction(() => {
     // Dedup por archivo: el mismo PDF no se carga dos veces (aunque cambie la sociedad).
-    const dupHash = db.prepare("SELECT id FROM tarjeta_estados WHERE archivo_hash=?").get(hash) as { id: number } | undefined;
-    if (dupHash) return { ok: true, estado_id: dupHash.id, movimientos: 0, duplicado: true };
+    const dupHash = db.prepare("SELECT id, sociedad_id FROM tarjeta_estados WHERE archivo_hash=?").get(hash) as { id: number; sociedad_id: number } | undefined;
+    if (dupHash) return { ok: true, estado_id: dupHash.id, movimientos: 0, duplicado: true, sociedad_id: dupHash.sociedad_id };
+    // Una tarjeta pertenece a UNA sola sociedad: si el N° ya existe, usar esa sociedad.
+    const card = db.prepare("SELECT sociedad_id FROM tarjeta_estados WHERE n_tarjeta=? LIMIT 1").get(p.n_tarjeta) as { sociedad_id: number } | undefined;
+    const socId = card ? card.sociedad_id : sociedadId;
     const ins = db.prepare(
       `INSERT OR IGNORE INTO tarjeta_estados
          (sociedad_id, n_tarjeta, titular, fecha_estado, periodo_desde, periodo_hasta, pagar_hasta, total_facturado, cupo_total, archivo_hash)
        VALUES (?,?,?,?,?,?,?,?,?,?)`
-    ).run(sociedadId, p.n_tarjeta, p.titular, p.fecha_estado, p.periodo_desde, p.periodo_hasta, p.pagar_hasta, p.total_facturado, p.cupo_total, hash);
+    ).run(socId, p.n_tarjeta, p.titular, p.fecha_estado, p.periodo_desde, p.periodo_hasta, p.pagar_hasta, p.total_facturado, p.cupo_total, hash);
     if (ins.changes === 0) {
       const ex = db.prepare("SELECT id FROM tarjeta_estados WHERE sociedad_id=? AND n_tarjeta=? AND fecha_estado IS ?")
-        .get(sociedadId, p.n_tarjeta, p.fecha_estado) as { id: number } | undefined;
-      return { ok: true, estado_id: ex?.id ?? 0, movimientos: 0, duplicado: true };
+        .get(socId, p.n_tarjeta, p.fecha_estado) as { id: number } | undefined;
+      return { ok: true, estado_id: ex?.id ?? 0, movimientos: 0, duplicado: true, sociedad_id: socId };
     }
     const estadoId = Number(ins.lastInsertRowid);
     const insMov = db.prepare(
@@ -24,9 +27,9 @@ export function insertarTarjeta(db: Database, sociedadId: number, p: TarjetaPars
        VALUES (?,?,?,?,?,?,?,?)`
     );
     for (const mv of p.movimientos) {
-      insMov.run(estadoId, sociedadId, mv.fecha, mv.descripcion, mv.monto, mv.tipo, mv.es_suscripcion ? 1 : 0, mv.n_cuota);
+      insMov.run(estadoId, socId, mv.fecha, mv.descripcion, mv.monto, mv.tipo, mv.es_suscripcion ? 1 : 0, mv.n_cuota);
     }
-    return { ok: true, estado_id: estadoId, movimientos: p.movimientos.length, duplicado: false };
+    return { ok: true, estado_id: estadoId, movimientos: p.movimientos.length, duplicado: false, sociedad_id: socId };
   })();
 }
 

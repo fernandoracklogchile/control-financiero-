@@ -45,7 +45,7 @@ export async function registerTarjetasRoutes(app: FastifyInstance): Promise<void
         writeFileSync(resolve(dir, `tarjeta-${res.estado_id}.pdf`), buffer);
       } catch { /* no bloquear */ }
     }
-    return reply.send({ ...res, n_tarjeta: parsed.n_tarjeta, total: parsed.total_facturado, sociedad_id: sociedadId });
+    return reply.send({ ...res, n_tarjeta: parsed.n_tarjeta, total: parsed.total_facturado });
   });
 
   app.get("/api/tarjetas/:id/pdf", async (req, reply) => {
