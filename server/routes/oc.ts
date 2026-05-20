@@ -26,6 +26,32 @@ export async function registerOcRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ ok: true, ...res });
   });
 
+  // Alta manual o confirmación de OC desde PDF.
+  app.post("/api/oc", async (req, reply) => {
+    const sociedadId = z.coerce.number().int().parse((req.query as { sociedad_id?: string }).sociedad_id ?? 1);
+    const b = z.object({
+      folio_oc: z.string().min(1),
+      rut_proveedor: z.string().min(1),
+      nombre_proveedor: z.string().default(""),
+      fecha_emision: z.string().optional(),
+      condicion_pago: z.string().optional(),
+      centro_negocio: z.string().optional(),
+      neto: z.coerce.number().int(),
+      iva: z.coerce.number().int().default(0),
+      total: z.coerce.number().int().default(0),
+    }).parse(req.body);
+    const db = getDb();
+    const info = db.prepare(
+      `INSERT OR IGNORE INTO ordenes_compra
+         (sociedad_id, folio_oc, serie, rut_proveedor, nombre_proveedor, fecha_emision, condicion_pago, centro_negocio, neto, iva, total, origen)
+       VALUES (?,?, '', ?,?,?,?,?,?,?,?, 'pdf')`
+    ).run(sociedadId, b.folio_oc, b.rut_proveedor.replace(/[.\-\s]/g, "").toUpperCase(),
+          b.nombre_proveedor, b.fecha_emision ?? null, b.condicion_pago ?? null,
+          b.centro_negocio ?? null, b.neto, b.iva, b.total);
+    if (info.changes === 0) return reply.status(409).send({ ok: false, error: "Esa OC (folio) ya existe." });
+    return { ok: true, id: Number(info.lastInsertRowid) };
+  });
+
   // Listado con estado calculado
   app.get("/api/oc", async (req) => {
     const f = z.object({

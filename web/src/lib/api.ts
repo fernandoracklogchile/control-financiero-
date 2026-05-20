@@ -1,0 +1,164 @@
+import type {
+  Sociedad,
+  Documento,
+  Movimiento,
+  Carga,
+  KpisResponse,
+  ResultadoCarga,
+  OrdenCompra,
+  OcDetalle,
+  FacturaSugerida,
+  NotaVenta,
+  DashboardCompras,
+} from "./types";
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+  return r.json() as Promise<T>;
+}
+
+async function postJson<T>(url: string, body: unknown, method: "POST" | "PUT" = "POST"): Promise<T> {
+  const r = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+  return r.json() as Promise<T>;
+}
+
+export interface DocumentosFilters {
+  sociedad_id?: number;
+  tipo_libro?: "compras" | "ventas";
+  estado?: "pendiente" | "pagado" | "vencido" | "anulado" | "todos";
+  desde?: string;
+  hasta?: string;
+}
+
+function qs(params: Record<string, string | number | boolean | undefined>): string {
+  const usp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== "") usp.set(k, String(v));
+  }
+  const s = usp.toString();
+  return s ? `?${s}` : "";
+}
+
+function toQs(o: object): string {
+  return qs(o as Record<string, string | number | boolean | undefined>);
+}
+
+export const api = {
+  ping: () => getJson<{ ok: boolean; ts: string }>("/api/ping"),
+  sociedades: () => getJson<{ sociedades: Sociedad[] }>("/api/sociedades"),
+  cargas: () => getJson<{ cargas: Carga[] }>("/api/cargas"),
+  documentos: (f: DocumentosFilters = {}) =>
+    getJson<{ documentos: Documento[] }>(`/api/documentos${toQs(f)}`),
+  movimientos: (f: { sociedad_id?: number; desde?: string; hasta?: string; solo_huerfanos?: boolean } = {}) =>
+    getJson<{ movimientos: Movimiento[] }>(`/api/movimientos${toQs(f)}`),
+  kpis: (f: DocumentosFilters = {}) =>
+    getJson<KpisResponse>(`/api/kpis${toQs(f)}`),
+  conciliar: (sociedadId: number) =>
+    postJson<{ documentosEvaluados: number; conciliadosAuto: number; candidatosMultiples: number; sinCandidatos: number }>(
+      "/api/conciliar",
+      { sociedad_id: sociedadId }
+    ),
+  marcarPagado: (docId: number, fecha?: string) =>
+    postJson<{ ok: boolean }>(`/api/documentos/${docId}/pagado`, { fecha_pago: fecha }),
+  marcarPendiente: (docId: number) =>
+    postJson<{ ok: boolean }>(`/api/documentos/${docId}/pendiente`, {}),
+  async uploadFile(endpoint: "sii" | "cartola", file: File): Promise<ResultadoCarga> {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(`/api/cargar/${endpoint}`, { method: "POST", body: fd });
+    if (!r.ok) {
+      const txt = await r.text();
+      throw new Error(`${r.status}: ${txt}`);
+    }
+    return r.json() as Promise<ResultadoCarga>;
+  },
+  async uploadXml(files: FileList | File[]): Promise<ResultadoXml> {
+    const fd = new FormData();
+    for (const f of Array.from(files)) fd.append("file", f);
+    const r = await fetch("/api/cargar/xml", { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json() as Promise<ResultadoXml>;
+  },
+  condiciones: () => getJson<CondicionesResponse>("/api/condiciones"),
+  setCondicion: (rut_proveedor: string, plazo_dias: number, cupo?: number | null) =>
+    postJson<{ ok: boolean; recalculados: number }>("/api/condiciones", { rut_proveedor, plazo_dias, cupo }, "PUT"),
+  setPlazoDefault: (plazo_dias: number) =>
+    postJson<{ ok: boolean; recalculados: number }>("/api/config/plazo-default", { plazo_dias }, "PUT"),
+
+  // ---- Compras: OC, notas de venta, dashboard ----
+  oc: (f: { sociedad_id?: number; estado?: string } = {}) =>
+    getJson<{ ordenes: OrdenCompra[] }>(`/api/oc${toQs(f)}`),
+  ocDetalle: (id: number) => getJson<OcDetalle>(`/api/oc/${id}`),
+  ocSugerencias: (id: number) => getJson<{ sugerencias: FacturaSugerida[] }>(`/api/oc/${id}/sugerencias`),
+  ocAsociar: (id: number, documento_id: number, monto_asociado: number) =>
+    postJson<{ ok: boolean }>(`/api/oc/${id}/asociar`, { documento_id, monto_asociado }),
+  ocDesasociar: async (id: number, docId: number) => {
+    const r = await fetch(`/api/oc/${id}/asociar/${docId}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  crearOc: (sociedad_id: number, body: Record<string, unknown>) =>
+    postJson<{ ok: boolean; id: number }>(`/api/oc?sociedad_id=${sociedad_id}`, body),
+  ocReparto: (id: number, modo: "monto" | "linea", items: { nota_venta_id: number; monto: number }[]) =>
+    postJson<{ ok: boolean; suma: number; neto: number }>(`/api/oc/${id}/reparto`, { modo, items }, "PUT"),
+  ocSeguimiento: (id: number, seguimiento: string) =>
+    postJson<{ ok: boolean }>(`/api/oc/${id}/seguimiento`, { seguimiento }, "PUT"),
+  ocIncompletas: (sociedad_id?: number) =>
+    getJson<{ incompletas: OrdenCompra[] }>(`/api/oc/reporte/incompletas${toQs({ sociedad_id })}`),
+  notasVenta: (sociedad_id?: number) => getJson<{ notas: NotaVenta[] }>(`/api/notas-venta${toQs({ sociedad_id })}`),
+  notaVentaDetalle: (id: number) =>
+    getJson<{ nota: NotaVenta; ocs: Array<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }>; margen: NotaVenta }>(`/api/notas-venta/${id}`),
+  crearNotaVenta: (sociedad_id: number, body: Record<string, unknown>) =>
+    postJson<{ ok: boolean; id: number }>(`/api/notas-venta?sociedad_id=${sociedad_id}`, body),
+  dashboardCompras: (f: { sociedad_id?: number; desde?: string; hasta?: string } = {}) =>
+    getJson<DashboardCompras>(`/api/compras/dashboard${toQs(f)}`),
+  async uploadOcExcel(file: File, sociedad_id: number): Promise<{ ok: boolean; nuevas: number; duplicadas: number; lineas: number; autoAsociadas: number }> {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(`/api/cargar/oc-excel?sociedad_id=${sociedad_id}`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  async parsePdf(tipo: "oc" | "nv", file: File): Promise<{ ok: boolean; parsed: Record<string, unknown> }> {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(`/api/parse/${tipo}-pdf`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+};
+
+export interface ResultadoXml {
+  ok: true;
+  archivos: number;
+  dtesTotal: number;
+  enlazados: number;
+  sinMatch: number;
+  contado: number;
+  credito: number;
+  ventas: number;
+}
+
+export interface CondicionProveedor {
+  rut_proveedor: string;
+  nombre: string | null;
+  plazo_dias: number;
+  cupo?: number | null;
+  usado?: number;
+}
+export interface ProveedorConocido {
+  rut_proveedor: string;
+  nombre: string;
+  docs: number;
+}
+export interface CondicionesResponse {
+  default_dias: number;
+  proveedores: CondicionProveedor[];
+  conocidos: ProveedorConocido[];
+}

@@ -1,0 +1,208 @@
+export interface Sociedad {
+  id: number;
+  rut: string;
+  rut_normalizado: string;
+  razon_social: string;
+  alias: string;
+  color: string;
+  created_at: string;
+}
+
+export interface Documento {
+  id: number;
+  sociedad_id: number;
+  sociedad_alias: string;
+  tipo_libro: "compras" | "ventas";
+  tipo_doc_codigo: number;
+  tipo_doc_nombre: string;
+  folio: number;
+  fecha: string;
+  rut_contraparte: string;
+  nombre_contraparte: string;
+  neto: number;
+  exento: number;
+  iva: number;
+  total: number;
+  estado_pago: "pendiente" | "pagado" | "vencido" | "anulado";
+  forma_pago: "contado" | "credito" | "sin_costo" | null;
+  vencimiento_origen: "plazo" | "xml" | null;
+  fecha_vencimiento: string | null;
+  fecha_pago: string | null;
+  movimiento_banco_id: number | null;
+  conciliado_score: number | null;
+  carga_id: number;
+  created_at: string;
+  estado_conciliacion?: "conciliado" | "pagado_sin_conciliar" | "no_conciliado";
+  centros_nv?: string | null;
+}
+
+export interface OrdenCompra {
+  id: number;
+  sociedad_id: number;
+  sociedad_alias?: string;
+  folio_oc: string;
+  serie: string;
+  rut_proveedor: string;
+  nombre_proveedor: string;
+  fecha_emision: string | null;
+  condicion_pago: string | null;
+  centro_negocio: string | null;
+  nota_venta_id: number | null;
+  neto: number;
+  iva: number;
+  total: number;
+  estado_erp: string | null;
+  seguimiento: string | null;
+  origen: string;
+  // derivados de estadoOc:
+  estado: "sin_asociar" | "parcial" | "facturada" | "cerrada";
+  facturado: number;
+  cobertura: number;
+  pendienteFacturar: number;
+  sobrefacturada: boolean;
+  todasPagadas: boolean;
+  dias_abierta?: number | null;
+}
+
+export interface OcFacturaLink {
+  link_id: number;
+  monto_asociado: number;
+  origen: string;
+  documento_id: number;
+  folio: number;
+  fecha: string;
+  neto: number;
+  total: number;
+  estado_pago: string;
+  movimiento_banco_id: number | null;
+}
+
+export interface OcCentroRow {
+  id: number;
+  oc_id: number;
+  nota_venta_id: number;
+  monto: number;
+  porcentaje: number | null;
+  modo: string;
+  numero: string;
+  cliente: string | null;
+}
+
+export interface OcDetalle {
+  oc: OrdenCompra;
+  lineas: Array<{ id: number; codigo: string; detalle: string; total_linea: number }>;
+  facturas: OcFacturaLink[];
+  reparto: OcCentroRow[];
+  estado: Pick<OrdenCompra, "estado" | "facturado" | "cobertura" | "pendienteFacturar" | "sobrefacturada" | "todasPagadas" | "neto">;
+}
+
+export interface FacturaSugerida {
+  id: number;
+  folio: number;
+  fecha: string;
+  neto: number;
+  total: number;
+  estado_pago: string;
+}
+
+export interface NotaVenta {
+  id: number;
+  sociedad_id: number;
+  numero: string;
+  cliente: string | null;
+  rut_cliente: string | null;
+  fecha_emision: string | null;
+  forma_pago: string | null;
+  neto: number;
+  iva: number;
+  total: number;
+  estado: string;
+  venta_neta: number;
+  costo: number;
+  margen: number;
+  margen_pct: number;
+}
+
+export interface DashboardCompras {
+  gasto: number;
+  deuda: number;
+  vencido: number;
+  oc: { total: number; cerradas: number; facturadas: number; parciales: number; sin_asociar: number; incompletas: number };
+  margen_total: number;
+}
+
+export interface Movimiento {
+  id: number;
+  sociedad_id: number;
+  sociedad_alias: string;
+  cuenta_corriente: string;
+  banco: string;
+  fecha: string;
+  descripcion: string;
+  n_documento: string;
+  cargo: number;
+  abono: number;
+  saldo_despues: number;
+  conciliado_banco: number;
+  documento_id: number | null;
+  conciliado_score: number | null;
+  carga_id: number;
+  created_at: string;
+}
+
+export interface Carga {
+  id: number;
+  sociedad_id: number;
+  sociedad_alias: string;
+  razon_social: string;
+  tipo: "sii_compras" | "sii_ventas" | "cartola";
+  periodo: string | null;
+  archivo_nombre: string;
+  archivo_hash: string;
+  fecha_carga: string;
+  registros_nuevos: number;
+  registros_duplicados: number;
+  conciliados_auto: number;
+}
+
+export interface KpiDoc {
+  tipo_libro: "compras" | "ventas";
+  estado_pago: string;
+  docs: number;
+  neto: number;
+  iva: number;
+  total: number;
+}
+
+export interface KpiSaldo {
+  cuenta_corriente: string;
+  saldo_despues: number;
+}
+
+export interface KpiFlujo {
+  egresos: number;
+  ingresos: number;
+  movimientos: number;
+}
+
+export interface KpisResponse {
+  docKpis: KpiDoc[];
+  saldosRows: KpiSaldo[];
+  flujo: KpiFlujo;
+}
+
+export interface ResultadoCarga {
+  ok: true;
+  tipo: "sii_compras" | "sii_ventas" | "cartola";
+  sociedad: { id: number; razonSocial: string; rut: string; alias: string };
+  periodo?: string;
+  cargaId: number;
+  nuevos: number;
+  duplicados: number;
+  totalParseados: number;
+  archivoDuplicado: boolean;
+  conciliadosAuto?: number;
+  banco?: string;
+  cuentaCorriente?: string;
+  saldoInicial?: number;
+}
