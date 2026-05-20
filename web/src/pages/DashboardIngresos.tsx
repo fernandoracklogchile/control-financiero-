@@ -41,6 +41,29 @@ export function DashboardIngresos(): JSX.Element {
             <KPICard label="Cobrado" value={formatoCLP(k.cobrado)} tone="positive" icon="check" />
           </div>
 
+          <div className="panel p-5 animate-fade-up">
+            <div className="mb-3 text-sm font-bold text-slate-800">Cobranza: por facturar · por cobrar · cobrado</div>
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={[
+                    { name: "Por facturar", monto: k.por_facturar, fill: "#fbbf24" },
+                    { name: "Por cobrar", monto: k.por_cobrar, fill: "#e0851e" },
+                    { name: "Cobrado", monto: k.cobrado, fill: "#34d399" },
+                  ]}
+                  margin={{ top: 8, right: 12, left: 8, bottom: 4 }}
+                >
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                  <YAxis tickFormatter={(v) => formatoCLPCompacto(v as number)} tick={{ fontSize: 11 }} stroke="#94a3b8" width={64} />
+                  <Tooltip formatter={(v: number) => formatoCLP(v)} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
+                  <Bar dataKey="monto" radius={[4, 4, 0, 0]}>
+                    {["#fbbf24", "#e0851e", "#34d399"].map((c) => <Cell key={c} fill={c} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
           <div className="panel p-5">
             <div className="mb-3 flex items-center gap-2">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon name="file-text" size={17} /></span>

@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
+import {
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, Legend,
+  BarChart, Bar, Cell, PieChart, Pie,
+} from "recharts";
 import { api } from "../lib/api";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
-import { formatoCLP, formatoNumero } from "../lib/formato";
+import { formatoCLP, formatoCLPCompacto, formatoNumero } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon, type IconName } from "../components/Icon";
 import type { Consolidado as Cons } from "../lib/types";
+
+const MES_NOMBRE = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const fmtMes = (p: string): string => `${MES_NOMBRE[Number(p.slice(5, 7))]} ${p.slice(2, 4)}`;
 
 export function Consolidado(): JSX.Element {
   const { sociedadActiva } = useFiltros();
@@ -13,6 +20,18 @@ export function Consolidado(): JSX.Element {
   useEffect(() => {
     api.consolidado(sociedadIdParaApi(sociedadActiva)).then(setC).catch(console.error);
   }, [sociedadActiva]);
+
+  const serie = (c?.mensual ?? []).slice(-12).map((m) => ({ mes: fmtMes(m.periodo), Compras: m.compras, Ventas: m.ventas }));
+  const comparativa = c ? [
+    { name: "Gasto / Facturado", Compras: c.compras.gasto, Ventas: c.ingresos.total_facturado },
+    { name: "Por pagar / cobrar", Compras: c.compras.deuda, Ventas: c.ingresos.por_cobrar },
+    { name: "Pagado / Cobrado", Compras: c.compras.pagado, Ventas: c.ingresos.cobrado },
+  ] : [];
+  const ocData = c ? [
+    { name: "Cerradas", value: c.oc.cerradas, fill: "#34d399" },
+    { name: "Facturadas", value: c.oc.facturadas, fill: "#38bdf8" },
+    { name: "Incompletas", value: c.oc.incompletas, fill: "#fbbf24" },
+  ].filter((x) => x.value > 0) : [];
 
   return (
     <div className="p-6 space-y-6">
@@ -24,23 +43,86 @@ export function Consolidado(): JSX.Element {
 
       {!c ? <div className="text-sm text-slate-400">Cargando…</div> : (
         <>
-          <Bloque titulo="Compras" icon="trending-down">
-            <KPICard label="Gasto" value={formatoCLP(c.compras.gasto)} icon="trending-down" />
-            <KPICard label="Deuda proveedores" value={formatoCLP(c.compras.deuda)} tone="warning" icon="wallet" />
-            <KPICard label="Vencido" value={formatoCLP(c.compras.vencido)} tone="negative" icon="alert" />
-            <KPICard label="OC cerradas / total" value={`${c.oc.cerradas}/${c.oc.total}`} hint={`${c.oc.incompletas} incompletas`} icon="clipboard" />
-          </Bloque>
+          {/* KPIs principales */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 stagger">
+            <KPICard label="Facturado (ventas)" value={formatoCLP(c.ingresos.total_facturado)} icon="trending-up" emphasis />
+            <KPICard label="Gasto (compras)" value={formatoCLP(c.compras.gasto)} icon="trending-down" />
+            <KPICard label="Por cobrar" value={formatoCLP(c.ingresos.por_cobrar)} tone="warning" icon="receipt" />
+            <KPICard label="Por pagar" value={formatoCLP(c.compras.deuda)} tone="negative" icon="wallet" />
+          </div>
 
-          <Bloque titulo="Ingresos" icon="trending-up">
-            <KPICard label="Total facturado" value={formatoCLP(c.ingresos.total_facturado)} icon="receipt" emphasis />
-            <KPICard label="Por facturar (NV)" value={formatoCLP(c.ingresos.por_facturar)} tone="warning" icon="file-text" />
-            <KPICard label="Por cobrar" value={formatoCLP(c.ingresos.por_cobrar)} tone="warning" icon="trending-up" />
-            <KPICard label="Cobrado" value={formatoCLP(c.ingresos.cobrado)} tone="positive" icon="check" />
-          </Bloque>
+          {/* Gráfico de tendencia mensual */}
+          <div className="panel p-5 animate-fade-up">
+            <div className="mb-3 text-sm font-bold text-slate-800">Evolución mensual: ventas vs compras</div>
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={serie} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
+                  <defs>
+                    <linearGradient id="gVentas" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#34d399" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="gCompras" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#e0851e" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#e0851e" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
+                  <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                  <YAxis tickFormatter={(v) => formatoCLPCompacto(v as number)} tick={{ fontSize: 11 }} stroke="#94a3b8" width={64} />
+                  <Tooltip formatter={(v: number) => formatoCLP(v)} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Area type="monotone" dataKey="Ventas" stroke="#10b981" strokeWidth={2} fill="url(#gVentas)" />
+                  <Area type="monotone" dataKey="Compras" stroke="#e0851e" strokeWidth={2} fill="url(#gCompras)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
 
+          {/* Barras comparativas + dona OC */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="panel p-5 lg:col-span-2 animate-fade-up">
+              <div className="mb-3 text-sm font-bold text-slate-800">Compras vs Ingresos</div>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={comparativa} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                    <YAxis tickFormatter={(v) => formatoCLPCompacto(v as number)} tick={{ fontSize: 11 }} stroke="#94a3b8" width={64} />
+                    <Tooltip formatter={(v: number) => formatoCLP(v)} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="Ventas" radius={[4, 4, 0, 0]} fill="#10b981" />
+                    <Bar dataKey="Compras" radius={[4, 4, 0, 0]} fill="#e0851e" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            <div className="panel p-5 animate-fade-up">
+              <div className="mb-3 text-sm font-bold text-slate-800">Órdenes de compra</div>
+              {ocData.length === 0 ? (
+                <div className="grid h-64 place-items-center text-sm text-slate-400">Sin OC cargadas</div>
+              ) : (
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={ocData} dataKey="value" nameKey="name" innerRadius={46} outerRadius={76} paddingAngle={2}>
+                        {ocData.map((d) => <Cell key={d.name} fill={d.fill} />)}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bloques de detalle */}
           <Bloque titulo="Salidas (sin factura)" icon="landmark">
             <KPICard label="Pendiente" value={formatoCLP(c.salidas.pendiente)} tone="warning" icon="landmark" />
             <KPICard label="Vencido" value={formatoCLP(c.salidas.vencido)} tone="negative" icon="alert" />
+            <KPICard label="Vencido compras" value={formatoCLP(c.compras.vencido)} tone="negative" icon="alert" />
+            <KPICard label="Cobrado" value={formatoCLP(c.ingresos.cobrado)} tone="positive" icon="check" />
           </Bloque>
 
           <Bloque titulo="Archivos y documentos" icon="receipt">

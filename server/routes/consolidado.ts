@@ -54,6 +54,16 @@ export async function registerConsolidadoRoutes(app: FastifyInstance): Promise<v
       notas_venta: cnt(`SELECT COUNT(*) n FROM notas_venta WHERE 1=1 ${soc("sociedad_id")}`),
     };
 
-    return { compras, oc, salidas, ingresos, archivos };
+    // Serie mensual: compras vs ventas por mes (para gráfico de tendencia).
+    const mensual = db.prepare(
+      `SELECT strftime('%Y-%m', fecha) AS periodo,
+              COALESCE(SUM(CASE WHEN tipo_libro='compras' THEN total ELSE 0 END),0) AS compras,
+              COALESCE(SUM(CASE WHEN tipo_libro='ventas'  THEN total ELSE 0 END),0) AS ventas
+         FROM documentos
+        WHERE fecha IS NOT NULL ${soc("sociedad_id")}
+        GROUP BY periodo ORDER BY periodo`
+    ).all(...a) as { periodo: string; compras: number; ventas: number }[];
+
+    return { compras, oc, salidas, ingresos, archivos, mensual };
   });
 }

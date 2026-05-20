@@ -208,6 +208,7 @@ export interface Consolidado {
     ventas_total: number; ventas_cobradas: number; ventas_pendientes: number;
     cargas: number; ordenes_compra: number; notas_venta: number;
   };
+  mensual: { periodo: string; compras: number; ventas: number }[];
 }
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
