@@ -16,17 +16,19 @@ function montoMov(m: { cargo: number; abono: number }, tipo: "compras" | "ventas
   return tipo === "compras" ? m.cargo : m.abono;
 }
 
-/** Vincula una factura con uno o más movimientos. Marca pagada si la suma cubre el total (±1%). */
-export function conciliarManual(db: Database, documentoId: number, movimientoIds: number[]): { ok: boolean; conciliado: boolean } {
-  const doc = db.prepare("SELECT id, tipo_libro, total, fecha FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
+/** Vincula una factura con uno o más movimientos de SU MISMA empresa. Marca pagada si la suma cubre el total (±1%). */
+export function conciliarManual(db: Database, documentoId: number, movimientoIds: number[]): { ok: boolean; conciliado: boolean; error?: string } {
+  const doc = db.prepare("SELECT id, sociedad_id, tipo_libro, total, fecha FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
   if (!doc || movimientoIds.length === 0) return { ok: false, conciliado: false };
   const insLink = db.prepare(
     "INSERT OR IGNORE INTO conciliaciones (documento_id, movimiento_banco_id, monto, auto) VALUES (?,?,?,0)"
   );
   const tx = db.transaction(() => {
     for (const mid of movimientoIds) {
-      const m = db.prepare("SELECT cargo, abono FROM movimientos_banco WHERE id=?").get(mid) as { cargo: number; abono: number } | undefined;
+      const m = db.prepare("SELECT cargo, abono, sociedad_id FROM movimientos_banco WHERE id=?").get(mid) as { cargo: number; abono: number; sociedad_id: number } | undefined;
       if (!m) continue;
+      // Un movimiento solo se concilia con facturas de su misma empresa.
+      if (m.sociedad_id !== doc.sociedad_id) throw new Error("cross-sociedad");
       insLink.run(documentoId, mid, montoMov(m, doc.tipo_libro));
       db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(documentoId, mid);
     }
@@ -42,8 +44,14 @@ export function conciliarManual(db: Database, documentoId: number, movimientoIds
     }
     return conciliado;
   });
-  const conciliado = tx();
-  return { ok: true, conciliado };
+  try {
+    return { ok: true, conciliado: tx() };
+  } catch (e) {
+    if (e instanceof Error && e.message === "cross-sociedad") {
+      return { ok: false, conciliado: false, error: "Un movimiento solo se puede conciliar con facturas de su misma empresa." };
+    }
+    throw e;
+  }
 }
 
 /** Quita la conciliación de una factura (la vuelve a pendiente y libera sus movimientos). */
@@ -112,6 +120,29 @@ export function dashboardTesoreria(db: Database, sociedadId?: number): Dashboard
     no_conciliado_cantidad: noConcil.c, no_conciliado_monto: noConcil.m,
     facturas_pendientes: pend.c, facturas_pendientes_monto: pend.m,
   };
+}
+
+export interface CartolaMensual {
+  sociedad_id: number; alias: string; mes: string; movimientos: number;
+  cargos: number; abonos: number; conciliados: number; no_conciliados: number; monto_conciliado: number;
+}
+
+/** Cartolas resumidas por empresa y mes, con su avance de conciliación. */
+export function cartolasMensuales(db: Database, sociedadId?: number): CartolaMensual[] {
+  const w = sociedadId ? "WHERE m.sociedad_id=?" : "";
+  const a = sociedadId ? [sociedadId] : [];
+  return db.prepare(
+    `SELECT m.sociedad_id, s.alias, strftime('%Y-%m', m.fecha) AS mes,
+            COUNT(*) AS movimientos,
+            COALESCE(SUM(m.cargo),0) AS cargos,
+            COALESCE(SUM(m.abono),0) AS abonos,
+            COALESCE(SUM(CASE WHEN m.documento_id IS NOT NULL THEN 1 ELSE 0 END),0) AS conciliados,
+            COALESCE(SUM(CASE WHEN m.documento_id IS NULL THEN 1 ELSE 0 END),0) AS no_conciliados,
+            COALESCE(SUM(CASE WHEN m.documento_id IS NOT NULL THEN m.cargo+m.abono ELSE 0 END),0) AS monto_conciliado
+       FROM movimientos_banco m JOIN sociedades s ON s.id=m.sociedad_id ${w}
+      GROUP BY m.sociedad_id, mes
+      ORDER BY mes DESC, s.alias`
+  ).all(...a) as CartolaMensual[];
 }
 
 export interface MovSugerido { id: number; fecha: string; descripcion: string; monto: number; dias: number; exacto: boolean; }

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { getDb } from "../db/connection.js";
-import { conciliarManual, desconciliar, autoConciliar, dashboardTesoreria, sugerenciasMovimientos } from "../lib/tesoreria.js";
+import { conciliarManual, desconciliar, autoConciliar, dashboardTesoreria, sugerenciasMovimientos, cartolasMensuales } from "../lib/tesoreria.js";
 
 export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tesoreria/dashboard", async (req) => {
@@ -36,6 +36,11 @@ export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<voi
     return { movimientos };
   });
 
+  app.get("/api/tesoreria/cartolas", async (req) => {
+    const f = z.object({ sociedad_id: z.coerce.number().int().optional() }).parse(req.query);
+    return { cartolas: cartolasMensuales(getDb(), f.sociedad_id) };
+  });
+
   app.get("/api/tesoreria/sugerencias/:id", async (req) => {
     const id = z.coerce.number().int().parse((req.params as { id: string }).id);
     return { sugerencias: sugerenciasMovimientos(getDb(), id) };
@@ -44,7 +49,7 @@ export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<voi
   app.post("/api/tesoreria/conciliar", async (req, reply) => {
     const b = z.object({ documento_id: z.number().int(), movimiento_ids: z.array(z.number().int()).min(1) }).parse(req.body);
     const r = conciliarManual(getDb(), b.documento_id, b.movimiento_ids);
-    if (!r.ok) return reply.status(400).send({ ok: false, error: "No se pudo conciliar." });
+    if (!r.ok) return reply.status(400).send({ ok: false, error: r.error ?? "No se pudo conciliar." });
     return r;
   });
 

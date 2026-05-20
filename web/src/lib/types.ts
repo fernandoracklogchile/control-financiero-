@@ -267,6 +267,10 @@ export interface DashboardTesoreria {
 export interface FacturaPendiente { id: number; tipo_libro: "compras" | "ventas"; folio: number; fecha: string; total: number; nombre_contraparte: string; sociedad_alias: string; }
 export interface MovSinConciliar { id: number; fecha: string; descripcion: string; cargo: number; abono: number; sociedad_alias: string; }
 export interface MovSugerido { id: number; fecha: string; descripcion: string; monto: number; dias: number; exacto: boolean; }
+export interface CartolaMensual {
+  sociedad_id: number; alias: string; mes: string; movimientos: number;
+  cargos: number; abonos: number; conciliados: number; no_conciliados: number; monto_conciliado: number;
+}
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {

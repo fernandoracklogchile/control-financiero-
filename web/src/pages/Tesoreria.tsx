@@ -5,15 +5,19 @@ import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha, formatoNumero } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon } from "../components/Icon";
-import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido } from "../lib/types";
+import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido, CartolaMensual } from "../lib/types";
+
+const MESES_T = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const fmtMes = (p: string): string => `${MESES_T[Number(p.slice(5, 7))]} ${p.slice(0, 4)}`;
 
 export function Tesoreria(): JSX.Element {
   const { sociedadActiva } = useFiltros();
   const sid = sociedadIdParaApi(sociedadActiva);
-  const [vista, setVista] = useState<"conciliar" | "sin_conciliar">("conciliar");
+  const [vista, setVista] = useState<"conciliar" | "sin_conciliar" | "cartolas">("conciliar");
   const [dash, setDash] = useState<DashboardTesoreria | null>(null);
   const [facturas, setFacturas] = useState<FacturaPendiente[]>([]);
   const [sinConc, setSinConc] = useState<MovSinConciliar[]>([]);
+  const [cartolas, setCartolas] = useState<CartolaMensual[]>([]);
   const [tipo, setTipo] = useState<"compras" | "ventas">("compras");
   const [sel, setSel] = useState<FacturaPendiente | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +27,7 @@ export function Tesoreria(): JSX.Element {
     api.tesoreriaDashboard(sid).then(setDash).catch(console.error);
     api.tesoreriaFacturasPendientes({ sociedad_id: sid, tipo_libro: tipo }).then((r) => setFacturas(r.facturas)).catch(console.error);
     api.tesoreriaSinConciliar(sid).then((r) => setSinConc(r.movimientos)).catch(console.error);
+    api.tesoreriaCartolas(sid).then((r) => setCartolas(r.cartolas)).catch(console.error);
   }
   useEffect(recargar, [sociedadActiva, tipo]);
 
@@ -47,7 +52,7 @@ export function Tesoreria(): JSX.Element {
             <Icon name="check" size={15} /> {busy ? "Conciliando…" : "Auto-conciliar exactos"}
           </button>
           <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-            {([["conciliar", "Conciliar"], ["sin_conciliar", "Sin conciliar"]] as const).map(([v, l]) => (
+            {([["conciliar", "Conciliar"], ["sin_conciliar", "Sin conciliar"], ["cartolas", "Cartolas"]] as const).map(([v, l]) => (
               <button key={v} type="button" onClick={() => setVista(v)}
                 className={clsx("rounded-md px-3 py-1.5 text-sm font-semibold transition-all", vista === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
             ))}
@@ -100,7 +105,7 @@ export function Tesoreria(): JSX.Element {
             <div className="panel grid place-items-center p-8 text-sm text-slate-400">Selecciona una factura para ver los movimientos que calzan.</div>
           )}
         </div>
-      ) : (
+      ) : vista === "sin_conciliar" ? (
         <div className="panel overflow-hidden">
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
@@ -126,6 +131,45 @@ export function Tesoreria(): JSX.Element {
             </tbody>
           </table>
         </div>
+      ) : (
+        <div className="panel overflow-hidden">
+          <div className="border-b border-slate-100 bg-slate-50/50 px-4 py-2 text-sm font-bold text-slate-800">Cartolas por empresa y mes</div>
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-3 text-left font-semibold">Empresa</th>
+                <th className="px-4 py-3 text-left font-semibold">Mes</th>
+                <th className="px-4 py-3 text-right font-semibold">Movimientos</th>
+                <th className="px-4 py-3 text-right font-semibold">Cargos</th>
+                <th className="px-4 py-3 text-right font-semibold">Abonos</th>
+                <th className="px-4 py-3 text-left font-semibold">Conciliación</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {cartolas.map((c) => {
+                const pct = c.movimientos > 0 ? Math.round((c.conciliados / c.movimientos) * 100) : 0;
+                return (
+                  <tr key={`${c.sociedad_id}-${c.mes}`} className="hover:bg-brand-50/40">
+                    <td className="px-4 py-2.5 font-medium text-slate-800">{c.alias}</td>
+                    <td className="px-4 py-2.5 text-slate-600">{c.mes ? fmtMes(c.mes) : "Sin fecha"}</td>
+                    <td className="num px-4 py-2.5 text-right text-slate-700">{formatoNumero(c.movimientos)}</td>
+                    <td className="num px-4 py-2.5 text-right text-rose-600">{formatoCLP(c.cargos)}</td>
+                    <td className="num px-4 py-2.5 text-right text-emerald-600">{formatoCLP(c.abonos)}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
+                          <div className={clsx("h-full rounded-full", pct === 100 ? "bg-emerald-500" : "bg-brand-500")} style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="num text-xs text-slate-500">{c.conciliados}/{c.movimientos}</span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {cartolas.length === 0 && <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">Sin cartolas cargadas.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -135,9 +179,10 @@ function PanelConciliar({ factura, onDone }: { factura: FacturaPendiente; onDone
   const [sug, setSug] = useState<MovSugerido[]>([]);
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    setMarcados(new Set());
+    setMarcados(new Set()); setErr(null);
     api.tesoreriaSugerencias(factura.id).then((r) => setSug(r.sugerencias)).catch(console.error);
   }, [factura.id]);
 
@@ -147,8 +192,9 @@ function PanelConciliar({ factura, onDone }: { factura: FacturaPendiente; onDone
     const n = new Set(marcados); n.has(id) ? n.delete(id) : n.add(id); setMarcados(n);
   }
   async function conciliar(): Promise<void> {
-    setBusy(true);
+    setBusy(true); setErr(null);
     try { await api.tesoreriaConciliar(factura.id, [...marcados]); onDone(); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
 
@@ -178,6 +224,7 @@ function PanelConciliar({ factura, onDone }: { factura: FacturaPendiente; onDone
           </ul>
         )}
       </div>
+      {err && <div className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-700">{err}</div>}
       <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5">
         <span className={clsx("num text-sm font-semibold", cuadra ? "text-emerald-600" : "text-slate-500")}>
           {formatoCLP(suma)} / {formatoCLP(factura.total)} {cuadra ? "✓" : ""}

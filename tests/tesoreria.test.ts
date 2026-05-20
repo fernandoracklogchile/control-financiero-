@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import Database from "better-sqlite3";
 import { SCHEMA_SQL } from "../server/db/schema.js";
-import { conciliarManual, autoConciliar, dashboardTesoreria, sugerenciasMovimientos, desconciliar } from "../server/lib/tesoreria.js";
+import { conciliarManual, autoConciliar, dashboardTesoreria, sugerenciasMovimientos, desconciliar, cartolasMensuales } from "../server/lib/tesoreria.js";
 
 function mkDb(): Database.Database {
   const db = new Database(":memory:");
@@ -57,6 +57,30 @@ describe("tesorería: auto-conciliar", () => {
     expect(n).toBe(1);
     expect((db.prepare("SELECT estado_pago FROM documentos WHERE id=?").get(d1) as any).estado_pago).toBe("pagado");
     expect((db.prepare("SELECT estado_pago FROM documentos WHERE id=?").get(d2) as any).estado_pago).toBe("pendiente");
+  });
+});
+
+describe("tesorería: solo misma empresa + cartolas mensuales", () => {
+  it("rechaza conciliar un movimiento de otra empresa", () => {
+    const db = mkDb();
+    db.prepare("INSERT INTO sociedades (rut,rut_normalizado,razon_social,alias) VALUES ('2','2','AFD','AFD')").run();
+    const d = doc(db, 100000); // sociedad 1
+    const mOtra = Number(db.prepare("INSERT INTO movimientos_banco (sociedad_id,cuenta_corriente,banco,fecha,descripcion,cargo,saldo_despues,carga_id) VALUES (2,'1','B','2026-05-12','X',100000,9,1)").run().lastInsertRowid);
+    const r = conciliarManual(db, d, [mOtra]);
+    expect(r.ok).toBe(false);
+    expect((db.prepare("SELECT estado_pago FROM documentos WHERE id=?").get(d) as any).estado_pago).toBe("pendiente");
+  });
+  it("cartolasMensuales agrupa por empresa y mes con avance de conciliación", () => {
+    const db = mkDb();
+    const d = doc(db, 100000); const m1 = mov(db, "2026-05-12", 100000);
+    mov(db, "2026-05-20", 0, 5000); mov(db, "2026-04-10", 3000);
+    conciliarManual(db, d, [m1]);
+    const c = cartolasMensuales(db, 1);
+    const may = c.find((x) => x.mes === "2026-05")!;
+    expect(may.movimientos).toBe(2);
+    expect(may.conciliados).toBe(1);
+    const abr = c.find((x) => x.mes === "2026-04")!;
+    expect(abr.movimientos).toBe(1);
   });
 });
 

@@ -69,8 +69,11 @@ export function parseCartolaXlsx(buffer: Buffer): CartolaParsed {
   for (let i = detalle + 1; i < filas.length; i++) {
     const f = filas[i] ?? [];
     const fecha = toIso(f[3]);
+    // Solo filas de movimiento real: la fecha debe estar en su columna.
+    // (Secciones/resúmenes posteriores traen la fecha en otra columna → se descartan.)
+    if (!fecha) continue;
     const monto = num(f[0]);
-    if (!fecha && monto === 0) continue;
+    if (monto === 0) continue;
     const ca = str(f[7]).toUpperCase();
     const esAbono = ca === "A" || (ca === "" && monto > 0);
     const abs = Math.abs(monto);
