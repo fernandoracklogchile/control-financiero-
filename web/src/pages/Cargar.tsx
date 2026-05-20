@@ -548,9 +548,23 @@ export function Cargar(): JSX.Element {
                       <td className="num px-4 py-2.5 text-right text-slate-400">{c.registros_duplicados}</td>
                       <td className="num px-4 py-2.5 text-right text-slate-800">{c.conciliados_auto}</td>
                       <td className="px-4 py-2.5 text-right">
-                        <a href={api.archivoCargaUrl(c.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline" title="Descargar archivo original">
-                          <Icon name="upload" size={13} className="rotate-180" /> Descargar
-                        </a>
+                        <div className="flex items-center justify-end gap-3">
+                          <a href={api.archivoCargaUrl(c.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline" title="Descargar archivo original">
+                            <Icon name="upload" size={13} className="rotate-180" /> Descargar
+                          </a>
+                          <button
+                            type="button"
+                            title="Eliminar carga"
+                            onClick={() => {
+                              if (window.confirm(`¿Eliminar la carga "${c.archivo_nombre}"? Se borrarán sus documentos/movimientos.`)) {
+                                api.borrarCarga(c.id).then(refresh).catch((e) => setError(String(e)));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline"
+                          >
+                            <Icon name="close" size={13} /> Eliminar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

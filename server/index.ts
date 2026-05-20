@@ -97,6 +97,35 @@ app.get("/api/cargas/:id/archivo", async (req, reply) => {
   return reply.send(readFileSync(path));
 });
 
+// Eliminar una carga: borra sus documentos/movimientos, desvincula conciliaciones y borra el archivo.
+app.delete("/api/cargas/:id", async (req, reply) => {
+  const id = Number((req.params as { id: string }).id);
+  const db = getDb();
+  const c = db.prepare("SELECT id FROM cargas WHERE id=?").get(id);
+  if (!c) return reply.status(404).send({ ok: false, error: "Carga no encontrada" });
+  db.transaction(() => {
+    // desvincular documentos que apuntan a movimientos de esta carga
+    db.prepare(
+      "UPDATE documentos SET movimiento_banco_id=NULL, estado_pago='pendiente', fecha_pago=NULL WHERE movimiento_banco_id IN (SELECT id FROM movimientos_banco WHERE carga_id=?)"
+    ).run(id);
+    // desvincular movimientos que apuntan a documentos de esta carga
+    db.prepare(
+      "UPDATE movimientos_banco SET documento_id=NULL WHERE documento_id IN (SELECT id FROM documentos WHERE carga_id=?)"
+    ).run(id);
+    db.prepare("DELETE FROM movimientos_banco WHERE carga_id=?").run(id);
+    db.prepare("DELETE FROM documentos WHERE carga_id=?").run(id);
+    db.prepare("DELETE FROM cargas WHERE id=?").run(id);
+  })();
+  // borrar archivo guardado si existe
+  const here = dirname(fileURLToPath(import.meta.url));
+  const uploadsDir = resolve(here, "../data/uploads");
+  if (existsSync(uploadsDir)) {
+    const fs = await import("node:fs");
+    for (const f of fs.readdirSync(uploadsDir)) if (f.startsWith(`${id}.`)) fs.rmSync(resolve(uploadsDir, f));
+  }
+  return { ok: true };
+});
+
 // En producción, servir el bundle estático del cliente desde dist/public.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const publicDir = resolve(__dirname, "../dist/public");

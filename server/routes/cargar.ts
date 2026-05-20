@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { parseLibroSII } from "../lib/parserSII.js";
 import { parseCartola } from "../lib/parserCartola.js";
+import { parseCartolaXlsx, esCartolaXlsx } from "../lib/parserCartolaXlsx.js";
 import { clasificarArchivo } from "../lib/detectarArchivo.js";
 import { aplicarEstimadoCompras } from "../lib/vencimientos.js";
 import { parseDTE } from "../lib/parserDTE.js";
@@ -196,20 +197,21 @@ export async function registerCargarRoutes(app: FastifyInstance): Promise<void> 
           "Esto parece un Libro del SII. Súbelo en la zona «Libro de Compras o Ventas (SII)», no en Cartola.",
       });
     }
-    if (tipoArchivo === "xlsx_binario") {
-      return reply.status(400).send({
-        ok: false,
-        error: "Este es un Excel (.xlsx) real. Sube el Informe de Cartola .xls exportado desde Santander.",
-      });
-    }
     if (tipoArchivo === "xml_dte") {
       return reply.status(400).send({
         ok: false,
         error: "Esto es un XML de factura (DTE). Súbelo en la zona «Facturas XML (SII)», no en Cartola.",
       });
     }
+    if (tipoArchivo === "xlsx_binario" && !esCartolaXlsx(buffer)) {
+      return reply.status(400).send({
+        ok: false,
+        error: "Este Excel (.xlsx) no es una cartola Santander (histórica/provisoria) ni el Informe de Cartola.",
+      });
+    }
 
-    const parsed = parseCartola(buffer);
+    // Cartolas Santander: .xls HTML (Informe de Cartola) o .xlsx real (Histórica / Provisoria).
+    const parsed = tipoArchivo === "xlsx_binario" ? parseCartolaXlsx(buffer) : parseCartola(buffer);
 
     if (!parsed.sociedad.rut) {
       return reply.status(400).send({ ok: false, error: "No se pudo extraer el RUT de la cartola" });

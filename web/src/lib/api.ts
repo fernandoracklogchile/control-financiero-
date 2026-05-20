@@ -166,6 +166,11 @@ export const api = {
   proyeccionProductos: (sociedad_id?: number) => getJson<{ proyeccion: ProyeccionProducto[] }>(`/api/productos/proyeccion${toQs({ sociedad_id })}`),
   cobertura: (anio?: number) => getJson<import("./types").CoberturaCargas>(`/api/cargas/cobertura${toQs({ anio })}`),
   archivoCargaUrl: (id: number) => `/api/cargas/${id}/archivo`,
+  async borrarCarga(id: number) {
+    const r = await fetch(`/api/cargas/${id}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
   // Tarjetas de crédito
   tarjetas: (sociedad_id?: number) => getJson<{ estados: import("./types").TarjetaEstado[] }>(`/api/tarjetas${toQs({ sociedad_id })}`),
   tarjetaDetalle: (id: number) => getJson<{ estado: import("./types").TarjetaEstado; movimientos: import("./types").TarjetaMovimiento[] }>(`/api/tarjetas/${id}`),
