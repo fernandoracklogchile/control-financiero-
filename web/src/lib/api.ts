@@ -110,6 +110,12 @@ export const api = {
   },
   crearOc: (sociedad_id: number, body: Record<string, unknown>) =>
     postJson<{ ok: boolean; id: number }>(`/api/oc?sociedad_id=${sociedad_id}`, body),
+  async subirOcPdf(id: number, file: File): Promise<{ ok: boolean }> {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(`/api/oc/${id}/pdf`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
   ocReparto: (id: number, modo: "monto" | "linea", items: { nota_venta_id: number; monto: number }[]) =>
     postJson<{ ok: boolean; suma: number; neto: number }>(`/api/oc/${id}/reparto`, { modo, items }, "PUT"),
   ocSeguimiento: (id: number, seguimiento: string) =>

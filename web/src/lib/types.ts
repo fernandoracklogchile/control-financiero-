@@ -86,6 +86,7 @@ export interface OrdenCompra {
   estado_erp: string | null;
   seguimiento: string | null;
   origen: string;
+  pdf_path?: string | null;
   // derivados de estadoOc:
   estado: "sin_asociar" | "parcial" | "facturada" | "cerrada";
   facturado: number;

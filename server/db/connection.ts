@@ -39,6 +39,12 @@ function runMigrations(db: DB): void {
   if (!condCols.some((c) => c.name === "cupo")) {
     db.exec("ALTER TABLE condiciones_proveedor ADD COLUMN cupo INTEGER");
   }
+
+  // OC manual: PDF adjunto.
+  const ocCols = db.prepare("PRAGMA table_info(ordenes_compra)").all() as { name: string }[];
+  if (ocCols.length && !ocCols.some((c) => c.name === "pdf_path")) {
+    db.exec("ALTER TABLE ordenes_compra ADD COLUMN pdf_path TEXT");
+  }
 }
 
 function seedSociedades(db: DB): void {

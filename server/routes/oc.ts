@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { getDb } from "../db/connection.js";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { dirname, resolve, extname } from "node:path";
+import { getDb, getDbPath } from "../db/connection.js";
 import { sha256Hex } from "../lib/hash.js";
 import { clasificarArchivo } from "../lib/detectarArchivo.js";
 import { parseOcExcel } from "../lib/parserOcExcel.js";
@@ -39,17 +41,43 @@ export async function registerOcRoutes(app: FastifyInstance): Promise<void> {
       neto: z.coerce.number().int(),
       iva: z.coerce.number().int().default(0),
       total: z.coerce.number().int().default(0),
+      origen: z.enum(["manual", "pdf"]).default("manual"),
     }).parse(req.body);
     const db = getDb();
     const info = db.prepare(
       `INSERT OR IGNORE INTO ordenes_compra
          (sociedad_id, folio_oc, serie, rut_proveedor, nombre_proveedor, fecha_emision, condicion_pago, centro_negocio, neto, iva, total, origen)
-       VALUES (?,?, '', ?,?,?,?,?,?,?,?, 'pdf')`
+       VALUES (?,?, '', ?,?,?,?,?,?,?,?, ?)`
     ).run(sociedadId, b.folio_oc, b.rut_proveedor.replace(/[.\-\s]/g, "").toUpperCase(),
           b.nombre_proveedor, b.fecha_emision ?? null, b.condicion_pago ?? null,
-          b.centro_negocio ?? null, b.neto, b.iva, b.total);
+          b.centro_negocio ?? null, b.neto, b.iva, b.total, b.origen);
     if (info.changes === 0) return reply.status(409).send({ ok: false, error: "Esa OC (folio) ya existe." });
     return { ok: true, id: Number(info.lastInsertRowid) };
+  });
+
+  // Adjuntar / ver el PDF de una OC (para alta manual con respaldo).
+  app.post("/api/oc/:id/pdf", async (req, reply) => {
+    const id = z.coerce.number().int().parse((req.params as { id: string }).id);
+    const file = await req.file();
+    if (!file) return reply.status(400).send({ ok: false, error: "Falta archivo" });
+    const buf = await file.toBuffer();
+    const dir = resolve(dirname(getDbPath()), "oc_pdfs");
+    mkdirSync(dir, { recursive: true });
+    const ext = extname(file.filename) || ".pdf";
+    const path = resolve(dir, `${id}${ext}`);
+    writeFileSync(path, buf);
+    getDb().prepare("UPDATE ordenes_compra SET pdf_path=? WHERE id=?").run(path, id);
+    return { ok: true };
+  });
+
+  app.get("/api/oc/:id/pdf", async (req, reply) => {
+    const id = z.coerce.number().int().parse((req.params as { id: string }).id);
+    const row = getDb().prepare("SELECT pdf_path FROM ordenes_compra WHERE id=?").get(id) as
+      | { pdf_path: string | null } | undefined;
+    if (!row?.pdf_path || !existsSync(row.pdf_path)) return reply.status(404).send({ ok: false, error: "Sin PDF" });
+    const ext = extname(row.pdf_path).toLowerCase();
+    const mime = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "application/octet-stream";
+    return reply.type(mime).send(readFileSync(row.pdf_path));
   });
 
   // Listado con estado calculado

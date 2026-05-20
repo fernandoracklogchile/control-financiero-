@@ -44,6 +44,7 @@ export function OrdenesCompra(): JSX.Element {
   const [filtro, setFiltro] = useState<"todos" | OrdenCompra["estado"]>("todos");
   const [busy, setBusy] = useState(false);
   const [detalleId, setDetalleId] = useState<number | null>(null);
+  const [creando, setCreando] = useState(false);
 
   function recargar(): void {
     setBusy(true);
@@ -68,20 +69,29 @@ export function OrdenesCompra(): JSX.Element {
           <h2 className="mt-1 text-2xl font-extrabold text-slate-900">Órdenes de Compra</h2>
           <p className="mt-1 text-sm text-slate-500">Control de facturación: qué OC están facturadas al 100% y pagadas.</p>
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-          {(["listado", "reporte"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setVista(v)}
-              className={clsx(
-                "rounded-md px-3 py-1.5 text-sm font-semibold transition-all",
-                vista === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-              )}
-            >
-              {v === "listado" ? "Listado" : `Reporte incompletas (${incompletas.length})`}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCreando(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+          >
+            <Icon name="clipboard" size={15} /> Nueva OC
+          </button>
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            {(["listado", "reporte"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVista(v)}
+                className={clsx(
+                  "rounded-md px-3 py-1.5 text-sm font-semibold transition-all",
+                  vista === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                {v === "listado" ? "Listado" : `Reporte incompletas (${incompletas.length})`}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -154,6 +164,81 @@ export function OrdenesCompra(): JSX.Element {
           onChange={recargar}
         />
       )}
+
+      {creando && (
+        <FormNuevaOc
+          sociedadId={sociedadIdParaApi(sociedadActiva) ?? 1}
+          onClose={() => setCreando(false)}
+          onSaved={() => { setCreando(false); recargar(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function FormNuevaOc({ sociedadId, onClose, onSaved }: { sociedadId: number; onClose: () => void; onSaved: () => void }): JSX.Element {
+  const [v, setV] = useState<Record<string, string>>({
+    folio_oc: "", nombre_proveedor: "", rut_proveedor: "", fecha_emision: "",
+    condicion_pago: "", centro_negocio: "", neto: "", iva: "", total: "",
+  });
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
+
+  async function guardar(): Promise<void> {
+    if (!v.folio_oc || !v.rut_proveedor || !v.neto) { setErr("Folio, RUT proveedor y neto son obligatorios."); return; }
+    setBusy(true); setErr(null);
+    try {
+      const r = await api.crearOc(sociedadId, {
+        folio_oc: v.folio_oc, rut_proveedor: v.rut_proveedor, nombre_proveedor: v.nombre_proveedor,
+        fecha_emision: v.fecha_emision || undefined, condicion_pago: v.condicion_pago || undefined,
+        centro_negocio: v.centro_negocio || undefined,
+        neto: Number(v.neto), iva: Number(v.iva || 0), total: Number(v.total || Math.round(Number(v.neto) * 1.19)),
+        origen: "manual",
+      });
+      if (file) await api.subirOcPdf(r.id, file);
+      onSaved();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+
+  const campos: [string, string, string?][] = [
+    ["folio_oc", "Folio OC *"], ["nombre_proveedor", "Proveedor"], ["rut_proveedor", "RUT proveedor *"],
+    ["fecha_emision", "Fecha emisión", "date"], ["condicion_pago", "Condición de pago"], ["centro_negocio", "Centro de negocio (NV)"],
+    ["neto", "Neto *", "number"], ["iva", "IVA", "number"], ["total", "Total", "number"],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-30 grid place-items-center bg-slate-900/30 p-4 overflow-y-auto" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-elevated" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-lg font-bold text-slate-900">Nueva orden de compra (manual)</h3>
+        <p className="mb-3 mt-1 text-xs text-slate-500">Ingresa los datos y adjunta el PDF de la OC como respaldo.</p>
+        <div className="grid grid-cols-2 gap-3">
+          {campos.map(([k, label, tipo]) => (
+            <label key={k} className="block">
+              <span className="text-xs font-semibold text-slate-500">{label}</span>
+              <input type={tipo ?? "text"} value={v[k]} onChange={set(k)}
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            </label>
+          ))}
+        </div>
+        <div className="mt-3">
+          <span className="text-xs font-semibold text-slate-500">Adjuntar PDF de la OC</span>
+          <div className="mt-1 flex items-center gap-2">
+            <label className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <input type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              Seleccionar PDF
+            </label>
+            {file && <span className="text-xs font-semibold text-emerald-600">✓ {file.name}</span>}
+          </div>
+        </div>
+        {err && <div className="mt-3 text-sm text-rose-600">{err}</div>}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+          <button type="button" onClick={() => void guardar()} disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{busy ? "Guardando…" : "Guardar OC"}</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -280,7 +365,14 @@ function DetalleOc({ id, onClose, onChange }: { id: number; onClose: () => void;
               <Mini k="Facturado" v={formatoCLP(d.estado.facturado)} />
               <Mini k="Pendiente" v={formatoCLP(d.estado.pendienteFacturar)} />
             </div>
-            <div className="mt-3"><EstadoBadge e={d.estado.estado} /></div>
+            <div className="mt-3 flex items-center gap-3">
+              <EstadoBadge e={d.estado.estado} />
+              {d.oc.pdf_path && (
+                <a href={`/api/oc/${id}/pdf`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline">
+                  <Icon name="file-text" size={13} /> Ver PDF
+                </a>
+              )}
+            </div>
 
             {/* Facturas asociadas */}
             <Seccion titulo="Facturas asociadas">

@@ -145,6 +145,7 @@ CREATE TABLE IF NOT EXISTS ordenes_compra (
   seguimiento_at   DATETIME,
   origen           TEXT NOT NULL,
   archivo_hash     TEXT,
+  pdf_path         TEXT,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(sociedad_id) REFERENCES sociedades(id),
   FOREIGN KEY(nota_venta_id) REFERENCES notas_venta(id),
