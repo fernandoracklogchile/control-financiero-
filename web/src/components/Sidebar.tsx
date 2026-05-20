@@ -95,13 +95,12 @@ export function Sidebar({ activa, onCambiar }: SidebarProps): JSX.Element {
       <div aria-hidden className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-brand-500/20 blur-3xl" />
 
       <div className="relative px-5 pt-6 pb-5">
-        <div className="flex items-center gap-3">
-          <BrandMark />
-          <div>
-            <h1 className="text-[0.95rem] font-extrabold tracking-tight text-white leading-none">Control Financiero</h1>
-            <p className="text-[0.7rem] font-medium text-brand-300/80 mt-1.5 tracking-wide">RACKLOG · AFD</p>
-          </div>
+        <div className="rounded-2xl bg-white px-4 py-3 shadow-glow ring-1 ring-black/5">
+          <img src="/logo.png" alt="RACKLOG" className="h-9 w-auto object-contain" />
         </div>
+        <p className="mt-2.5 px-1 text-[0.7rem] font-semibold tracking-wide text-brand-300/90">
+          Control Financiero · RACKLOG · AFD
+        </p>
       </div>
 
       <div className="relative px-5">
@@ -163,14 +162,3 @@ function Grupo({ titulo, icon, items, abierto, onToggle, activa, NavButton }: {
   );
 }
 
-function BrandMark(): JSX.Element {
-  return (
-    <div className="relative grid place-items-center h-11 w-11 rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 shadow-glow ring-1 ring-white/10">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="4" y="13" width="3.5" height="7" rx="1" fill="white" fillOpacity="0.55" />
-        <rect x="10.25" y="8" width="3.5" height="12" rx="1" fill="white" fillOpacity="0.8" />
-        <rect x="16.5" y="4" width="3.5" height="16" rx="1" fill="white" />
-      </svg>
-    </div>
-  );
-}

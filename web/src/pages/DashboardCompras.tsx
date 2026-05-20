@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { api } from "../lib/api";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoNumero } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon } from "../components/Icon";
 import type { DashboardCompras as Dash } from "../lib/types";
+
+const OC_COLORS = ["#34d399", "#38bdf8", "#fbbf24", "#cbd5e1"];
 
 export function DashboardCompras(): JSX.Element {
   const { sociedadActiva, desde, hasta } = useFiltros();
@@ -55,11 +58,32 @@ export function DashboardCompras(): JSX.Element {
                 <div className="text-xs text-slate-500">{formatoNumero(d.oc.total)} órdenes en total</div>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <EstadoCard label="Cerradas" value={d.oc.cerradas} color="text-emerald-600" />
-              <EstadoCard label="Facturadas" value={d.oc.facturadas} color="text-sky-600" />
-              <EstadoCard label="Parciales" value={d.oc.parciales} color="text-amber-600" />
-              <EstadoCard label="Sin asociar" value={d.oc.sin_asociar} color="text-slate-500" />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
+                <EstadoCard label="Cerradas" value={d.oc.cerradas} color="text-emerald-600" />
+                <EstadoCard label="Facturadas" value={d.oc.facturadas} color="text-sky-600" />
+                <EstadoCard label="Parciales" value={d.oc.parciales} color="text-amber-600" />
+                <EstadoCard label="Sin asociar" value={d.oc.sin_asociar} color="text-slate-500" />
+              </div>
+              <div className="h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={[
+                        { name: "Cerradas", value: d.oc.cerradas },
+                        { name: "Facturadas", value: d.oc.facturadas },
+                        { name: "Parciales", value: d.oc.parciales },
+                        { name: "Sin asociar", value: d.oc.sin_asociar },
+                      ].filter((x) => x.value > 0)}
+                      dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}
+                    >
+                      {OC_COLORS.map((c) => <Cell key={c} fill={c} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
             {d.oc.incompletas > 0 && (
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
