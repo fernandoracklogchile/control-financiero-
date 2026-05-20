@@ -34,7 +34,39 @@ export interface Documento {
   created_at: string;
   estado_conciliacion?: "conciliado" | "pagado_sin_conciliar" | "no_conciliado";
   centros_nv?: string | null;
+  ocs_asociadas?: string | null;
+  medio_pago?: string | null;
+  plazo_credito_dias?: number | null;
+  comprobante_path?: string | null;
+  rendicion_empleado?: string | null;
+  rendicion_reembolsada?: number;
+  compra_personal?: number;
+  compra_personal_persona?: string | null;
 }
+
+export type MedioPago =
+  | "caja_chica" | "debito_afd" | "debito_racklog"
+  | "credito_afd" | "credito_racklog" | "transferencia" | "rendicion";
+
+export interface Egreso {
+  id: number;
+  folio: number;
+  fecha_pago: string | null;
+  total: number;
+  medio_pago: string | null;
+  nombre_contraparte: string;
+  movimiento_banco_id: number | null;
+  comprobante_path: string | null;
+  compra_personal: number;
+  compra_personal_persona: string | null;
+  rendicion_empleado: string | null;
+  rendicion_reembolsada: number;
+  sociedad_alias: string;
+}
+
+export interface SaldoRendicion { empleado: string; monto: number; facturas: number; }
+export interface CompraPersonal { persona: string; neto: number; iva: number; total: number; facturas: number; }
+export interface OcSugerida { id: number; folio_oc: string; neto: number; fecha_emision: string | null; centro_negocio: string | null; }
 
 export interface OrdenCompra {
   id: number;

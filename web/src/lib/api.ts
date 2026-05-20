@@ -10,6 +10,11 @@ import type {
   FacturaSugerida,
   NotaVenta,
   DashboardCompras,
+  Egreso,
+  SaldoRendicion,
+  CompraPersonal,
+  OcSugerida,
+  MedioPago,
 } from "./types";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -132,6 +137,28 @@ export const api = {
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.json();
   },
+
+  // ---- Facturas (libro de compras) ----
+  setFormaPagoFactura: (id: number, forma_pago: "contado" | "credito", plazo_credito_dias?: number) =>
+    postJson<{ ok: boolean; fecha_vencimiento: string | null }>(`/api/documentos/${id}/forma-pago`, { forma_pago, plazo_credito_dias }, "PUT"),
+  pagarFactura: (id: number, body: {
+    medio_pago: MedioPago; fecha_pago?: string; movimiento_banco_id?: number | null;
+    rendicion_empleado?: string; compra_personal?: boolean; compra_personal_persona?: string;
+  }) => postJson<{ ok: boolean }>(`/api/documentos/${id}/pagar`, body, "PUT"),
+  reembolsar: (id: number) => postJson<{ ok: boolean }>(`/api/documentos/${id}/reembolsar`, {}, "PUT"),
+  ocSugeridasFactura: (id: number) => getJson<{ sugerencias: OcSugerida[] }>(`/api/documentos/${id}/oc-sugeridas`),
+  async subirComprobante(id: number, file: File): Promise<{ ok: boolean }> {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(`/api/documentos/${id}/comprobante`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  egresos: (f: { sociedad_id?: number; medio?: string } = {}) =>
+    getJson<{ egresos: Egreso[] }>(`/api/egresos${toQs(f)}`),
+  egresosRendicion: (sociedad_id?: number) =>
+    getJson<{ rendicion: SaldoRendicion[] }>(`/api/egresos/rendicion${toQs({ sociedad_id })}`),
+  egresosPersonales: (sociedad_id?: number) =>
+    getJson<{ personales: CompraPersonal[] }>(`/api/egresos/personales${toQs({ sociedad_id })}`),
 };
 
 export interface ResultadoXml {

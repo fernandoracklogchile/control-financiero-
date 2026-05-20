@@ -13,6 +13,7 @@ import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha, formatoNumero, diasEntre, diasHastaVencimiento } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon } from "../components/Icon";
+import { FacturaDetalle } from "../components/FacturaDetalle";
 import type { Documento } from "../lib/types";
 
 interface Props {
@@ -57,6 +58,7 @@ export function Documentos({ tipo }: Props): JSX.Element {
   const [sorting, setSorting] = useState<SortingState>([{ id: "fecha", desc: true }]);
   const [busy, setBusy] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const [detalle, setDetalle] = useState<Documento | null>(null);
 
   function recargar(): void {
     setBusy(true);
@@ -114,6 +116,10 @@ export function Documentos({ tipo }: Props): JSX.Element {
       }),
       ...(tipo === "compras"
         ? [
+            helper.accessor("created_at", {
+              header: "Subida",
+              cell: (c) => <span className="num text-slate-500">{formatoFecha(c.getValue()?.slice(0, 10))}</span>,
+            }),
             helper.accessor("fecha_vencimiento", {
               header: "Vencimiento",
               cell: (c) => {
@@ -177,6 +183,19 @@ export function Documentos({ tipo }: Props): JSX.Element {
         header: "",
         cell: (c) => {
           const pagado = c.row.original.estado_pago === "pagado";
+          // Compras: abrir el detalle (forma de pago, OC, pago con respaldo).
+          if (tipo === "compras") {
+            return (
+              <button
+                type="button"
+                onClick={() => setDetalle(c.row.original)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50"
+              >
+                <Icon name="arrow-right" size={14} />
+                Gestionar
+              </button>
+            );
+          }
           return (
             <button
               type="button"
@@ -220,12 +239,12 @@ export function Documentos({ tipo }: Props): JSX.Element {
     <div className="p-6 space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="eyebrow">{esVenta ? "Cobranza" : "Pagos"}</p>
+          <p className="eyebrow">{esVenta ? "Cobranza" : "Compras"}</p>
           <h2 className="text-2xl font-extrabold text-slate-900 mt-1">
-            {esVenta ? "Cuentas por Cobrar" : "Cuentas por Pagar"}
+            {esVenta ? "Cuentas por Cobrar" : "Libro de Compras"}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            {esVenta ? "Facturas emitidas pendientes de cobro." : "Facturas recibidas pendientes de pago."}
+            {esVenta ? "Facturas emitidas pendientes de cobro." : "Facturas recibidas: fechas, vencimiento, asociación a OC y pago con respaldo."}
           </p>
         </div>
 
@@ -349,6 +368,15 @@ export function Documentos({ tipo }: Props): JSX.Element {
           </table>
         </div>
       </div>
+
+      {detalle && (
+        <FacturaDetalle
+          doc={detalle}
+          sociedadId={sociedadIdParaApi(sociedadActiva)}
+          onClose={() => setDetalle(null)}
+          onChange={recargar}
+        />
+      )}
     </div>
   );
 }
