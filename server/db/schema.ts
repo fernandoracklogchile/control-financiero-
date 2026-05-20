@@ -226,4 +226,18 @@ CREATE TABLE IF NOT EXISTS salida_cuotas (
 );
 CREATE INDEX IF NOT EXISTS idx_cuotas_salida ON salida_cuotas(salida_id);
 CREATE INDEX IF NOT EXISTS idx_cuotas_venc ON salida_cuotas(fecha_vencimiento);
+
+-- Ingresos: puente nota de venta <-> factura de venta (símil oc_factura).
+CREATE TABLE IF NOT EXISTS nv_factura (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  nota_venta_id  INTEGER NOT NULL,
+  documento_id   INTEGER NOT NULL,
+  monto_asociado INTEGER NOT NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(nota_venta_id) REFERENCES notas_venta(id) ON DELETE CASCADE,
+  FOREIGN KEY(documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
+  UNIQUE(nota_venta_id, documento_id)
+);
+CREATE INDEX IF NOT EXISTS idx_nvfactura_nv ON nv_factura(nota_venta_id);
+CREATE INDEX IF NOT EXISTS idx_nvfactura_doc ON nv_factura(documento_id);
 `;

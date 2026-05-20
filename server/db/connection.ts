@@ -45,6 +45,15 @@ function runMigrations(db: DB): void {
   if (ocCols.length && !ocCols.some((c) => c.name === "pdf_path")) {
     db.exec("ALTER TABLE ordenes_compra ADD COLUMN pdf_path TEXT");
   }
+
+  // Ingresos: NV con fecha de entrega y tipo de entrega.
+  const nvCols = db.prepare("PRAGMA table_info(notas_venta)").all() as { name: string }[];
+  if (nvCols.length && !nvCols.some((c) => c.name === "fecha_entrega")) {
+    db.exec("ALTER TABLE notas_venta ADD COLUMN fecha_entrega DATE");
+  }
+  if (nvCols.length && !nvCols.some((c) => c.name === "tipo_entrega")) {
+    db.exec("ALTER TABLE notas_venta ADD COLUMN tipo_entrega TEXT");
+  }
 }
 
 function seedSociedades(db: DB): void {

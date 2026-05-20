@@ -5,12 +5,15 @@ import { sha256Hex } from "../lib/hash.js";
 import { clasificarArchivo } from "../lib/detectarArchivo.js";
 import { parseNvPdf, parseOcPdf } from "../lib/parserPdf.js";
 import { margenNotaVenta } from "../lib/notasVenta.js";
+import { resumenNv } from "../lib/ingresos.js";
 
 const NvBody = z.object({
   numero: z.string().min(1),
   cliente: z.string().optional(),
   rut_cliente: z.string().optional(),
   fecha_emision: z.string().optional(),
+  fecha_entrega: z.string().optional(),
+  tipo_entrega: z.enum(["contra_materiales", "contra_proyecto"]).optional(),
   forma_pago: z.string().optional(),
   ppto: z.string().optional(),
   neto: z.coerce.number().int(),
@@ -35,7 +38,11 @@ export async function registerNotasVentaRoutes(app: FastifyInstance): Promise<vo
     const ocs = db.prepare(
       `SELECT o.id, o.folio_oc, o.nombre_proveedor, c.monto FROM oc_centro c JOIN ordenes_compra o ON o.id=c.oc_id WHERE c.nota_venta_id=?`
     ).all(id);
-    return { nota, ocs, margen: margenNotaVenta(db, id) };
+    const facturas = db.prepare(
+      `SELECT nf.id AS link_id, nf.monto_asociado, d.id AS documento_id, d.folio, d.fecha, d.neto, d.total, d.estado_pago
+         FROM nv_factura nf JOIN documentos d ON d.id=nf.documento_id WHERE nf.nota_venta_id=?`
+    ).all(id);
+    return { nota, ocs, facturas, resumen: resumenNv(db, id), margen: margenNotaVenta(db, id) };
   });
 
   app.post("/api/notas-venta", async (req) => {
@@ -43,12 +50,14 @@ export async function registerNotasVentaRoutes(app: FastifyInstance): Promise<vo
     const b = NvBody.parse(req.body);
     const db = getDb();
     const info = db.prepare(
-      `INSERT INTO notas_venta (sociedad_id,numero,cliente,rut_cliente,fecha_emision,forma_pago,ppto,neto,iva,total,origen)
-       VALUES (?,?,?,?,?,?,?,?,?,?, 'manual')
+      `INSERT INTO notas_venta (sociedad_id,numero,cliente,rut_cliente,fecha_emision,fecha_entrega,tipo_entrega,forma_pago,ppto,neto,iva,total,origen)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'manual')
        ON CONFLICT(sociedad_id,numero) DO UPDATE SET
          cliente=excluded.cliente, rut_cliente=excluded.rut_cliente, neto=excluded.neto,
-         iva=excluded.iva, total=excluded.total, forma_pago=excluded.forma_pago`
+         iva=excluded.iva, total=excluded.total, forma_pago=excluded.forma_pago,
+         fecha_emision=excluded.fecha_emision, fecha_entrega=excluded.fecha_entrega, tipo_entrega=excluded.tipo_entrega`
     ).run(sociedadId, b.numero, b.cliente ?? null, b.rut_cliente ?? null, b.fecha_emision ?? null,
+          b.fecha_entrega ?? null, b.tipo_entrega ?? null,
           b.forma_pago ?? null, b.ppto ?? null, b.neto, b.iva, b.total);
     return { ok: true, id: Number(info.lastInsertRowid) };
   });
