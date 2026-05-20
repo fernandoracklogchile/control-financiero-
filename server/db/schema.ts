@@ -259,4 +259,36 @@ CREATE TABLE IF NOT EXISTS nv_producto (
   FOREIGN KEY(producto_id) REFERENCES productos(id) ON DELETE CASCADE,
   UNIQUE(nota_venta_id, producto_id)
 );
+
+-- Tarjetas de crédito: estados de cuenta + movimientos (suscripciones P.A.T., cuotas, cargos).
+CREATE TABLE IF NOT EXISTS tarjeta_estados (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  sociedad_id     INTEGER NOT NULL,
+  n_tarjeta       TEXT NOT NULL,
+  titular         TEXT,
+  fecha_estado    DATE,
+  periodo_desde   DATE,
+  periodo_hasta   DATE,
+  pagar_hasta     DATE,
+  total_facturado INTEGER NOT NULL DEFAULT 0,
+  cupo_total      INTEGER NOT NULL DEFAULT 0,
+  archivo_hash    TEXT,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(sociedad_id) REFERENCES sociedades(id),
+  UNIQUE(sociedad_id, n_tarjeta, fecha_estado)
+);
+CREATE TABLE IF NOT EXISTS tarjeta_movimientos (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  estado_id     INTEGER NOT NULL,
+  sociedad_id   INTEGER NOT NULL,
+  fecha         DATE,
+  descripcion   TEXT,
+  monto         INTEGER NOT NULL DEFAULT 0,
+  tipo          TEXT,
+  es_suscripcion INTEGER NOT NULL DEFAULT 0,
+  n_cuota       TEXT,
+  FOREIGN KEY(estado_id) REFERENCES tarjeta_estados(id) ON DELETE CASCADE,
+  FOREIGN KEY(sociedad_id) REFERENCES sociedades(id)
+);
+CREATE INDEX IF NOT EXISTS idx_tmov_estado ON tarjeta_movimientos(estado_id);
 `;

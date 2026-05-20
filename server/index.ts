@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDb } from "./db/connection.js";
@@ -18,6 +18,7 @@ import { registerFlujoRoutes } from "./routes/flujo.js";
 import { registerConsolidadoRoutes } from "./routes/consolidado.js";
 import { registerProductosRoutes } from "./routes/productos.js";
 import { registerCoberturaRoutes } from "./routes/cobertura.js";
+import { registerTarjetasRoutes } from "./routes/tarjetas.js";
 
 const PORT = Number(process.env.PORT ?? 3838);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -48,7 +49,9 @@ app.get("/api/cargas", async () => {
   const db = getDb();
   const rows = db
     .prepare(
-      `SELECT c.*, s.alias AS sociedad_alias, s.razon_social
+      `SELECT c.*, s.alias AS sociedad_alias, s.razon_social,
+         (SELECT strftime('%Y-%m', MIN(fecha)) FROM movimientos_banco WHERE carga_id=c.id) AS cartola_desde,
+         (SELECT strftime('%Y-%m', MAX(fecha)) FROM movimientos_banco WHERE carga_id=c.id) AS cartola_hasta
        FROM cargas c
        JOIN sociedades s ON s.id = c.sociedad_id
        WHERE c.registros_nuevos > 0
@@ -71,6 +74,28 @@ await registerFlujoRoutes(app);
 await registerConsolidadoRoutes(app);
 await registerProductosRoutes(app);
 await registerCoberturaRoutes(app);
+await registerTarjetasRoutes(app);
+
+// Descargar el archivo original de una carga (data/uploads/<id> o, si no, desde el cwd por nombre).
+app.get("/api/cargas/:id/archivo", async (req, reply) => {
+  const id = Number((req.params as { id: string }).id);
+  const db = getDb();
+  const c = db.prepare("SELECT archivo_nombre FROM cargas WHERE id=?").get(id) as { archivo_nombre: string } | undefined;
+  if (!c) return reply.status(404).send({ ok: false, error: "Carga no encontrada" });
+  const here = dirname(fileURLToPath(import.meta.url));
+  const uploadsDir = resolve(here, "../data/uploads");
+  let path: string | null = null;
+  const guess = existsSync(uploadsDir)
+    ? (await import("node:fs")).readdirSync(uploadsDir).find((f) => f.startsWith(`${id}.`))
+    : undefined;
+  if (guess) path = resolve(uploadsDir, guess);
+  else if (existsSync(resolve(process.cwd(), c.archivo_nombre))) path = resolve(process.cwd(), c.archivo_nombre);
+  if (!path || !existsSync(path)) {
+    return reply.status(404).send({ ok: false, error: "Archivo original no disponible (se guardan desde ahora; re-sube para habilitar la descarga)." });
+  }
+  reply.header("Content-Disposition", `attachment; filename="${c.archivo_nombre}"`);
+  return reply.send(readFileSync(path));
+});
 
 // En producción, servir el bundle estático del cliente desde dist/public.
 const __dirname = dirname(fileURLToPath(import.meta.url));

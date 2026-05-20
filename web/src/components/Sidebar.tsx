@@ -10,6 +10,7 @@ export type PaginaId =
   | "ordenes"
   | "egresos"
   | "salidas"
+  | "tarjetas"
   | "creditos"
   | "vencimientos"
   | "dashboard-ingresos"
@@ -33,6 +34,7 @@ const compras: NavItem[] = [
   { id: "creditos", label: "Control de créditos", icon: "building", hint: "Plazos y cupos" },
   { id: "egresos", label: "Egresos", icon: "wallet", hint: "Pagos realizados" },
   { id: "salidas", label: "Salidas", icon: "landmark", hint: "Créditos y flujo" },
+  { id: "tarjetas", label: "Tarjetas de crédito", icon: "wallet", hint: "Suscripciones y movimientos" },
   { id: "vencimientos", label: "Vencimientos", icon: "calendar", hint: "Próximos pagos" },
 ];
 const ingresos: NavItem[] = [

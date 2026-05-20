@@ -378,6 +378,41 @@ function ConfirmarPdf({ tipo, parsed, sociedadId, onClose, onError }: { tipo: "o
   );
 }
 
+function ZonaTarjeta({ sociedadId, onError, onDone }: { sociedadId: number; onError: (m: string) => void; onDone: () => void }): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ n_tarjeta: string; movimientos: number; total: number; duplicado: boolean } | null>(null);
+  async function subir(file: File): Promise<void> {
+    setBusy(true);
+    try { setRes(await api.uploadTarjeta(file, sociedadId)); onDone(); }
+    catch (e) { onError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="panel p-5">
+      <div className="flex items-center gap-2">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon name="wallet" size={17} /></span>
+        <div>
+          <div className="font-bold text-slate-800">Estado de cuenta TC (PDF)</div>
+          <div className="text-xs text-slate-500">Estado de cuenta de tarjeta de crédito. Se importa como cartola y detecta suscripciones (P.A.T.).</div>
+        </div>
+      </div>
+      <label className="mt-3 inline-block cursor-pointer">
+        <input type="file" accept=".pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
+        <span className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+          <Icon name="upload" size={15} /> {busy ? "Procesando…" : "Seleccionar PDF de TC"}
+        </span>
+      </label>
+      {res && (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <Dato k="Tarjeta" v={`···· ${res.n_tarjeta}`} />
+          <Dato k="Movimientos" v={formatoNumero(res.movimientos)} />
+          <Dato k="Total facturado" v={formatoCLP(res.total)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Cargar(): JSX.Element {
   const { sociedadActiva } = useFiltros();
   const sociedadId = sociedadIdParaApi(sociedadActiva) ?? 1;
@@ -437,6 +472,8 @@ export function Cargar(): JSX.Element {
         <ZonaPdf tipo="nv" sociedadId={sociedadId} onError={setError} />
       </div>
 
+      <ZonaTarjeta sociedadId={sociedadId} onError={setError} onDone={refresh} />
+
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-900">
           <Icon name="alert" size={18} className="mt-0.5 flex-shrink-0 text-rose-500" />
@@ -494,6 +531,7 @@ export function Cargar(): JSX.Element {
                     <th className="px-4 py-3 text-right font-semibold">Nuevos</th>
                     <th className="px-4 py-3 text-right font-semibold">Dupl</th>
                     <th className="px-4 py-3 text-right font-semibold">Conc.</th>
+                    <th className="px-4 py-3 text-right font-semibold"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -502,11 +540,18 @@ export function Cargar(): JSX.Element {
                       <td className="num px-4 py-2.5 text-slate-600">{formatoFecha(c.fecha_carga.slice(0, 10))}</td>
                       <td className="px-4 py-2.5 font-medium text-slate-800">{c.sociedad_alias}</td>
                       <td className="px-4 py-2.5 capitalize text-slate-600">{c.tipo.replace("_", " · ")}</td>
-                      <td className="num px-4 py-2.5 text-slate-600">{c.periodo ?? "—"}</td>
+                      <td className="num px-4 py-2.5 text-slate-600">
+                        {c.periodo ?? (c.cartola_desde ? (c.cartola_desde === c.cartola_hasta ? c.cartola_desde : `${c.cartola_desde} → ${c.cartola_hasta}`) : "—")}
+                      </td>
                       <td className="max-w-xs truncate px-4 py-2.5 text-xs text-slate-400">{c.archivo_nombre}</td>
                       <td className="num px-4 py-2.5 text-right text-slate-800">{c.registros_nuevos}</td>
                       <td className="num px-4 py-2.5 text-right text-slate-400">{c.registros_duplicados}</td>
                       <td className="num px-4 py-2.5 text-right text-slate-800">{c.conciliados_auto}</td>
+                      <td className="px-4 py-2.5 text-right">
+                        <a href={api.archivoCargaUrl(c.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline" title="Descargar archivo original">
+                          <Icon name="upload" size={13} className="rotate-180" /> Descargar
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

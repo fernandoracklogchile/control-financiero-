@@ -165,6 +165,17 @@ export const api = {
   },
   proyeccionProductos: (sociedad_id?: number) => getJson<{ proyeccion: ProyeccionProducto[] }>(`/api/productos/proyeccion${toQs({ sociedad_id })}`),
   cobertura: (anio?: number) => getJson<import("./types").CoberturaCargas>(`/api/cargas/cobertura${toQs({ anio })}`),
+  archivoCargaUrl: (id: number) => `/api/cargas/${id}/archivo`,
+  // Tarjetas de crédito
+  tarjetas: (sociedad_id?: number) => getJson<{ estados: import("./types").TarjetaEstado[] }>(`/api/tarjetas${toQs({ sociedad_id })}`),
+  tarjetaDetalle: (id: number) => getJson<{ estado: import("./types").TarjetaEstado; movimientos: import("./types").TarjetaMovimiento[] }>(`/api/tarjetas/${id}`),
+  tarjetasSuscripciones: (sociedad_id?: number) => getJson<{ suscripciones: import("./types").SuscripcionResumen[] }>(`/api/tarjetas/suscripciones${toQs({ sociedad_id })}`),
+  async uploadTarjeta(file: File, sociedad_id?: number) {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(`/api/cargar/tarjeta${toQs({ sociedad_id })}`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
   tagProductoNv: (nvId: number, producto_id: number) => postJson<{ ok: boolean }>(`/api/notas-venta/${nvId}/producto`, { producto_id }),
   dashboardCompras: (f: { sociedad_id?: number; desde?: string; hasta?: string } = {}) =>
     getJson<DashboardCompras>(`/api/compras/dashboard${toQs(f)}`),

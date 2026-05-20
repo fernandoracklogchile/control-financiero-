@@ -218,6 +218,17 @@ export interface CoberturaCargas {
   faltantes: { alias: string; tipo_label: string; mes: number; mes_label: string }[];
 }
 
+export interface TarjetaEstado {
+  id: number; sociedad_id: number; sociedad_alias?: string; n_tarjeta: string; titular: string | null;
+  fecha_estado: string | null; periodo_desde: string | null; periodo_hasta: string | null;
+  pagar_hasta: string | null; total_facturado: number; cupo_total: number; n_movimientos: number;
+}
+export interface TarjetaMovimiento {
+  id: number; fecha: string | null; descripcion: string; monto: number;
+  tipo: string; es_suscripcion: number; n_cuota: string | null;
+}
+export interface SuscripcionResumen { servicio: string; cargos: number; monto_total: number; monto_ultimo: number; ultima_fecha: string | null; }
+
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {
   producto_id: number; nombre: string; nv_completadas: number;
@@ -264,6 +275,8 @@ export interface Carga {
   registros_nuevos: number;
   registros_duplicados: number;
   conciliados_auto: number;
+  cartola_desde?: string | null;
+  cartola_hasta?: string | null;
 }
 
 export interface KpiDoc {

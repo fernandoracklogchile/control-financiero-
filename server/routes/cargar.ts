@@ -7,8 +7,19 @@ import { parseDTE } from "../lib/parserDTE.js";
 import { enriquecerDte } from "../lib/enriquecerDte.js";
 import { findOrCreateSociedad } from "../lib/sociedades.js";
 import { sha256Hex } from "../lib/hash.js";
-import { getDb } from "../db/connection.js";
+import { getDb, getDbPath } from "../db/connection.js";
 import { conciliarSociedad } from "../lib/conciliacion.js";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve, extname } from "node:path";
+
+/** Guarda el archivo original subido para poder descargarlo después. */
+function guardarOriginal(cargaId: number, filename: string, buf: Buffer): void {
+  try {
+    const dir = resolve(dirname(getDbPath()), "uploads");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, `${cargaId}${extname(filename) || ".bin"}`), buf);
+  } catch { /* no bloquear la carga si falla el guardado */ }
+}
 
 export interface ResultadoCargaSII {
   ok: true;
@@ -103,6 +114,7 @@ export async function registerCargarRoutes(app: FastifyInstance): Promise<void> 
         )
         .run(sociedad.id, tipoCarga, parsed.periodo, file.filename, hash);
       const cargaId = Number(cargaInfo.lastInsertRowid);
+      guardarOriginal(cargaId, file.filename, buffer);
 
       const insertDoc = db.prepare(
         `INSERT OR IGNORE INTO documentos
@@ -223,6 +235,7 @@ export async function registerCargarRoutes(app: FastifyInstance): Promise<void> 
         )
         .run(sociedad.id, file.filename, hash);
       const cargaId = Number(cargaInfo.lastInsertRowid);
+      guardarOriginal(cargaId, file.filename, buffer);
 
       const insertMov = db.prepare(
         `INSERT OR IGNORE INTO movimientos_banco
