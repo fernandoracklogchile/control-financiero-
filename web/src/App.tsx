@@ -12,11 +12,13 @@ import { DashboardCompras } from "./pages/DashboardCompras";
 import { Egresos } from "./pages/Egresos";
 import { Salidas } from "./pages/Salidas";
 import { DashboardIngresos, FlujoProyectado } from "./pages/DashboardIngresos";
+import { Consolidado } from "./pages/Consolidado";
+import { Productos } from "./pages/Productos";
 import { api } from "./lib/api";
 import type { Sociedad } from "./lib/types";
 
 export function App(): JSX.Element {
-  const [pagina, setPagina] = useState<PaginaId>("dashboard-compras");
+  const [pagina, setPagina] = useState<PaginaId>("consolidado");
   const [sociedades, setSociedades] = useState<Sociedad[]>([]);
 
   useEffect(() => {
@@ -24,7 +26,9 @@ export function App(): JSX.Element {
   }, []);
 
   let content: JSX.Element;
-  if (pagina === "dashboard-compras") content = <DashboardCompras />;
+  if (pagina === "consolidado") content = <Consolidado />;
+  else if (pagina === "productos") content = <Productos />;
+  else if (pagina === "dashboard-compras") content = <DashboardCompras />;
   else if (pagina === "dashboard") content = <Saldos />;
   else if (pagina === "cargar") content = <Cargar />;
   else if (pagina === "cobrar") content = <Documentos tipo="ventas" />;

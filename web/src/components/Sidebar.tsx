@@ -3,6 +3,8 @@ import clsx from "clsx";
 import { Icon, type IconName } from "./Icon";
 
 export type PaginaId =
+  | "consolidado"
+  | "productos"
   | "dashboard-compras"
   | "pagar"
   | "ordenes"
@@ -40,6 +42,7 @@ const ingresos: NavItem[] = [
   { id: "flujo-proyectado", label: "Flujo proyectado", icon: "calendar", hint: "Próximamente" },
 ];
 const otros: NavItem[] = [
+  { id: "productos", label: "Productos", icon: "clipboard", hint: "Configuración y proyección" },
   { id: "cargar", label: "Cargar archivos", icon: "upload", hint: "SII, cartola, OC, NV" },
 ];
 
@@ -106,6 +109,8 @@ export function Sidebar({ activa, onCambiar }: SidebarProps): JSX.Element {
       </div>
 
       <nav className="relative flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <NavButton it={{ id: "consolidado", label: "Consolidado", icon: "gauge", hint: "Visión general" }} />
+        <div className="px-3 py-1"><div className="h-px bg-white/[0.06]" /></div>
         <Grupo titulo="Compras" icon="trending-down" items={compras} abierto={comprasAbierto} onToggle={() => setComprasAbierto((v) => !v)} activa={activa} NavButton={NavButton} />
         <div className="pt-2" />
         <Grupo titulo="Ingresos" icon="trending-up" items={ingresos} abierto={ingresosAbierto} onToggle={() => setIngresosAbierto((v) => !v)} activa={activa} NavButton={NavButton} />

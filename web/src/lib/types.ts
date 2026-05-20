@@ -186,6 +186,36 @@ export interface KpisIngresos {
   por_facturar: number; por_cobrar: number; cobrado: number;
 }
 
+export interface SemanaFlujo {
+  key: string; anio: number; mes: number; semana: number;
+  ingresos: number; egresos: number; neto: number;
+  detalleIngresos: { concepto: string; monto: number; fecha: string }[];
+  detalleEgresos: { concepto: string; monto: number; fecha: string }[];
+}
+export interface NvTimeline {
+  numero: string; cliente: string | null; fecha_emision: string | null;
+  fecha_entrega: string | null; tipo_entrega: string | null; monto_pendiente: number;
+}
+export interface ProyeccionFlujo { semanas: SemanaFlujo[]; timeline: NvTimeline[]; }
+
+export interface Consolidado {
+  compras: { gasto: number; deuda: number; vencido: number; pagado: number };
+  oc: { total: number; cerradas: number; facturadas: number; incompletas: number };
+  salidas: { pendiente: number; vencido: number };
+  ingresos: KpisIngresos;
+  archivos: {
+    compras_total: number; compras_pagadas: number; compras_pendientes: number;
+    ventas_total: number; ventas_cobradas: number; ventas_pendientes: number;
+    cargas: number; ordenes_compra: number; notas_venta: number;
+  };
+}
+
+export interface Producto { id: number; nombre: string; categoria: string | null; }
+export interface ProyeccionProducto {
+  producto_id: number; nombre: string; nv_completadas: number;
+  dias_promedio: number | null; dias_min: number | null; dias_max: number | null;
+}
+
 export interface DashboardCompras {
   gasto: number;
   deuda: number;

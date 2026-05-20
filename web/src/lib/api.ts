@@ -21,6 +21,10 @@ import type {
   TipoSalida,
   KpisIngresos,
   FacturaVentaSugerida,
+  ProyeccionFlujo,
+  Consolidado,
+  Producto,
+  ProyeccionProducto,
 } from "./types";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -149,6 +153,18 @@ export const api = {
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.json();
   },
+  // Flujo proyectado / consolidado / productos
+  flujoProyeccion: (sociedad_id?: number) => getJson<ProyeccionFlujo>(`/api/flujo/proyeccion${toQs({ sociedad_id })}`),
+  consolidado: (sociedad_id?: number) => getJson<Consolidado>(`/api/consolidado${toQs({ sociedad_id })}`),
+  productos: () => getJson<{ productos: Producto[] }>("/api/productos"),
+  crearProducto: (nombre: string, categoria?: string) => postJson<{ ok: boolean; id: number }>("/api/productos", { nombre, categoria }),
+  async borrarProducto(id: number) {
+    const r = await fetch(`/api/productos/${id}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  proyeccionProductos: (sociedad_id?: number) => getJson<{ proyeccion: ProyeccionProducto[] }>(`/api/productos/proyeccion${toQs({ sociedad_id })}`),
+  tagProductoNv: (nvId: number, producto_id: number) => postJson<{ ok: boolean }>(`/api/notas-venta/${nvId}/producto`, { producto_id }),
   dashboardCompras: (f: { sociedad_id?: number; desde?: string; hasta?: string } = {}) =>
     getJson<DashboardCompras>(`/api/compras/dashboard${toQs(f)}`),
   async uploadOcExcel(file: File, sociedad_id: number): Promise<{ ok: boolean; nuevas: number; duplicadas: number; lineas: number; autoAsociadas: number }> {
