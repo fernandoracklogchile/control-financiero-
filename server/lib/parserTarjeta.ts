@@ -95,12 +95,17 @@ export async function parseTarjeta(buffer: Buffer): Promise<TarjetaParsed> {
     fechaEstado = fechas.sort()[Math.floor(fechas.length / 2)] ?? null;
   }
   const maxMov = movimientos.map((x) => x.fecha).sort().at(-1) ?? null;
+  // El estado cierra el ~23-24 del mes ("del 22 al 22"): hasta = fecha del estado,
+  // desde = la fecha de cierre del período anterior (la última fecha previa al cierre).
+  const fechasIso = [...t.matchAll(/(\d{2}\/\d{2}\/\d{4})/g)].map((x) => isoFromDDMMYYYY(x[1]!)).filter(Boolean) as string[];
+  const periodoHasta = (periodoM ? isoFromDDMMYYYY(periodoM[2]!) : null) ?? fechaEstado ?? maxMov;
+  const desdePrevio = periodoHasta ? fechasIso.filter((d) => d < periodoHasta).sort().at(-1) ?? null : null;
   return {
     titular: cap(t, /([A-ZÑ]+ [A-ZÑ ]+? [A-ZÑ]+)\s+andres@/i) || cap(t, /NOMBRE DEL TITULAR\s+(.+?)\s+N[ºo]/i),
     n_tarjeta: cap(t, /XXXX XXXX XXXX (\d{4})/),
     fecha_estado: fechaEstado,
-    periodo_desde: periodoM ? isoFromDDMMYYYY(periodoM[1]!) : null,
-    periodo_hasta: (periodoM ? isoFromDDMMYYYY(periodoM[2]!) : null) ?? fechaEstado ?? maxMov,
+    periodo_desde: (periodoM ? isoFromDDMMYYYY(periodoM[1]!) : null) ?? desdePrevio,
+    periodo_hasta: periodoHasta,
     pagar_hasta: isoFromDDMMYYYY(cap(t, /PAGAR HASTA\s*(\d{2}\/\d{2}\/\d{4})/i)),
     total_facturado: montoCLP(cap(t, /MONTO TOTAL FACTURADO A PAGAR\s*\$\s*([\d.]+)/i)),
     cupo_total: montoCLP(cap(t, /CUPO TOTAL\s*\$\s*([\d.]+)/i)),

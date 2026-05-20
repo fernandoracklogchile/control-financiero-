@@ -45,8 +45,9 @@ export function coberturaCargas(db: Database, anio: number, mesActual: number): 
   marcar(db.prepare(
     "SELECT sociedad_id sid, strftime('%Y-%m', fecha) m FROM movimientos_banco WHERE fecha LIKE ? GROUP BY sid, m"
   ).all(like) as { sid: number; m: string }[], "cartola");
+  // Una TC cierra el ~23-24 ("del 22 al 22"): el estado cuenta como UN mes, el de cierre.
   marcar(db.prepare(
-    "SELECT sociedad_id sid, strftime('%Y-%m', fecha) m FROM tarjeta_movimientos WHERE fecha LIKE ? GROUP BY sid, m"
+    "SELECT sociedad_id sid, strftime('%Y-%m', COALESCE(periodo_hasta, fecha_estado)) m FROM tarjeta_estados WHERE COALESCE(periodo_hasta, fecha_estado) LIKE ? GROUP BY sid, m"
   ).all(like) as { sid: number; m: string }[], "tarjeta");
 
   const faltantes: CoberturaResult["faltantes"] = [];

@@ -40,11 +40,15 @@ export async function registerHistorialRoutes(app: FastifyInstance): Promise<voi
 
     // Tarjetas de crédito (estados de cuenta)
     for (const e of db.prepare(
-      `SELECT e.id, e.n_tarjeta, e.fecha_estado, e.created_at, s.alias,
+      `SELECT e.id, e.n_tarjeta, e.fecha_estado, e.periodo_desde, e.periodo_hasta, e.created_at, s.alias,
               (SELECT COUNT(*) FROM tarjeta_movimientos m WHERE m.estado_id=e.id) movs
          FROM tarjeta_estados e JOIN sociedades s ON s.id=e.sociedad_id WHERE 1=1 ${soc("e.sociedad_id")}`
     ).all(...a) as any[]) {
-      items.push({ fuente: "tarjeta", id: e.id, tipo: "Tarjeta de crédito", sociedad_alias: e.alias, periodo: e.fecha_estado ? String(e.fecha_estado).slice(0, 7) : null, nombre: `Estado TC ···· ${e.n_tarjeta}`, cantidad: e.movs, fecha: e.created_at, puede_descargar: true });
+      const cierre = e.periodo_hasta ?? e.fecha_estado;
+      const periodo = e.periodo_desde && cierre
+        ? `${String(e.periodo_desde).slice(0, 10)} → ${String(cierre).slice(0, 10)}`
+        : cierre ? `cierre ${String(cierre).slice(0, 7)}` : null;
+      items.push({ fuente: "tarjeta", id: e.id, tipo: "Tarjeta de crédito", sociedad_alias: e.alias, periodo, nombre: `Estado TC ···· ${e.n_tarjeta}`, cantidad: e.movs, fecha: e.created_at, puede_descargar: true });
     }
 
     // Órdenes de compra

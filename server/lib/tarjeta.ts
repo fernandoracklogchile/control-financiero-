@@ -75,13 +75,14 @@ export function coberturaTarjetas(db: Database, anio: number, mesActual: number,
   ).all(...a) as { sociedad_id: number; alias: string; n_tarjeta: string }[];
 
   const cubierto = new Set<string>();
+  // Mes de cierre = COALESCE(periodo_hasta, fecha_estado): cada estado cuenta como un mes.
   const estados = db.prepare(
-    `SELECT sociedad_id, n_tarjeta, fecha_estado FROM tarjeta_estados
-      WHERE fecha_estado LIKE ? ${sociedadId ? "AND sociedad_id=?" : ""}`
-  ).all(...(sociedadId ? [`${anio}-%`, sociedadId] : [`${anio}-%`])) as { sociedad_id: number; n_tarjeta: string; fecha_estado: string }[];
+    `SELECT sociedad_id, n_tarjeta, COALESCE(periodo_hasta, fecha_estado) AS cierre FROM tarjeta_estados
+      WHERE COALESCE(periodo_hasta, fecha_estado) LIKE ? ${sociedadId ? "AND sociedad_id=?" : ""}`
+  ).all(...(sociedadId ? [`${anio}-%`, sociedadId] : [`${anio}-%`])) as { sociedad_id: number; n_tarjeta: string; cierre: string }[];
   for (const e of estados) {
-    if (!e.fecha_estado) continue;
-    cubierto.add(`${e.sociedad_id}|${e.n_tarjeta}|${Number(e.fecha_estado.slice(5, 7))}`);
+    if (!e.cierre) continue;
+    cubierto.add(`${e.sociedad_id}|${e.n_tarjeta}|${Number(e.cierre.slice(5, 7))}`);
   }
 
   const faltantes: CoberturaTarjetasResult["faltantes"] = [];
