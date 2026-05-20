@@ -192,6 +192,8 @@ export const api = {
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.json();
   },
+  tarjetasCobertura: (sociedad_id?: number, anio?: number) =>
+    getJson<import("./types").CoberturaTarjetas>(`/api/tarjetas/cobertura${toQs({ sociedad_id, anio })}`),
   async uploadTarjeta(file: File, sociedad_id?: number) {
     const fd = new FormData(); fd.append("file", file);
     const r = await fetch(`/api/cargar/tarjeta${toQs({ sociedad_id })}`, { method: "POST", body: fd });

@@ -5,6 +5,9 @@ export interface InsertTarjetaResult { ok: boolean; estado_id: number; movimient
 
 export function insertarTarjeta(db: Database, sociedadId: number, p: TarjetaParsed, hash: string): InsertTarjetaResult {
   return db.transaction(() => {
+    // Dedup por archivo: el mismo PDF no se carga dos veces (aunque cambie la sociedad).
+    const dupHash = db.prepare("SELECT id FROM tarjeta_estados WHERE archivo_hash=?").get(hash) as { id: number } | undefined;
+    if (dupHash) return { ok: true, estado_id: dupHash.id, movimientos: 0, duplicado: true };
     const ins = db.prepare(
       `INSERT OR IGNORE INTO tarjeta_estados
          (sociedad_id, n_tarjeta, titular, fecha_estado, periodo_desde, periodo_hasta, pagar_hasta, total_facturado, cupo_total, archivo_hash)
@@ -51,4 +54,44 @@ export function resumenSuscripciones(db: Database, sociedadId?: number): Suscrip
     s.ultima_fecha = r.fecha;
   }
   return [...map.values()].sort((a, b) => b.monto_total - a.monto_total);
+}
+
+const MESES_C = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+export interface CoberturaTarjeta { sociedad_id: number; alias: string; n_tarjeta: string; meses: boolean[]; }
+export interface CoberturaTarjetasResult {
+  anio: number; mes_actual: number; tarjetas: CoberturaTarjeta[];
+  faltantes: { alias: string; n_tarjeta: string; mes: number; mes_label: string }[];
+}
+
+/** Cobertura mensual por tarjeta de crédito: qué meses tienen estado de cuenta cargado. */
+export function coberturaTarjetas(db: Database, anio: number, mesActual: number, sociedadId?: number): CoberturaTarjetasResult {
+  const w = sociedadId ? "WHERE e.sociedad_id=?" : "";
+  const a = sociedadId ? [sociedadId] : [];
+  const tarjetas = db.prepare(
+    `SELECT DISTINCT e.sociedad_id, s.alias, e.n_tarjeta
+       FROM tarjeta_estados e JOIN sociedades s ON s.id=e.sociedad_id ${w}
+      ORDER BY s.alias, e.n_tarjeta`
+  ).all(...a) as { sociedad_id: number; alias: string; n_tarjeta: string }[];
+
+  const cubierto = new Set<string>();
+  const estados = db.prepare(
+    `SELECT sociedad_id, n_tarjeta, fecha_estado FROM tarjeta_estados
+      WHERE fecha_estado LIKE ? ${sociedadId ? "AND sociedad_id=?" : ""}`
+  ).all(...(sociedadId ? [`${anio}-%`, sociedadId] : [`${anio}-%`])) as { sociedad_id: number; n_tarjeta: string; fecha_estado: string }[];
+  for (const e of estados) {
+    if (!e.fecha_estado) continue;
+    cubierto.add(`${e.sociedad_id}|${e.n_tarjeta}|${Number(e.fecha_estado.slice(5, 7))}`);
+  }
+
+  const faltantes: CoberturaTarjetasResult["faltantes"] = [];
+  const rows: CoberturaTarjeta[] = tarjetas.map((t) => {
+    const meses = Array.from({ length: 12 }, (_, i) => cubierto.has(`${t.sociedad_id}|${t.n_tarjeta}|${i + 1}`));
+    for (let m = 1; m <= mesActual; m++) {
+      if (!meses[m - 1]) faltantes.push({ alias: t.alias, n_tarjeta: t.n_tarjeta, mes: m, mes_label: MESES_C[m - 1] ?? String(m) });
+    }
+    return { sociedad_id: t.sociedad_id, alias: t.alias, n_tarjeta: t.n_tarjeta, meses };
+  });
+
+  return { anio, mes_actual: mesActual, tarjetas: rows, faltantes };
 }

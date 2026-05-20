@@ -241,6 +241,11 @@ export interface TarjetaMovimiento {
   tipo: string; es_suscripcion: number; n_cuota: string | null;
 }
 export interface SuscripcionResumen { servicio: string; cargos: number; monto_total: number; monto_ultimo: number; ultima_fecha: string | null; }
+export interface CoberturaTarjetas {
+  anio: number; mes_actual: number;
+  tarjetas: { sociedad_id: number; alias: string; n_tarjeta: string; meses: boolean[] }[];
+  faltantes: { alias: string; n_tarjeta: string; mes: number; mes_label: string }[];
+}
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {

@@ -5,7 +5,7 @@ import { sha256Hex } from "../lib/hash.js";
 import { clasificarArchivo } from "../lib/detectarArchivo.js";
 import { parseTarjeta } from "../lib/parserTarjeta.js";
 import { extraerTextoPdf } from "../lib/parserPdf.js";
-import { insertarTarjeta, resumenSuscripciones } from "../lib/tarjeta.js";
+import { insertarTarjeta, resumenSuscripciones, coberturaTarjetas } from "../lib/tarjeta.js";
 
 export async function registerTarjetasRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/cargar/tarjeta", async (req, reply) => {
@@ -56,6 +56,14 @@ export async function registerTarjetasRoutes(app: FastifyInstance): Promise<void
   app.get("/api/tarjetas/suscripciones", async (req) => {
     const f = z.object({ sociedad_id: z.coerce.number().int().optional() }).parse(req.query);
     return { suscripciones: resumenSuscripciones(getDb(), f.sociedad_id) };
+  });
+
+  app.get("/api/tarjetas/cobertura", async (req) => {
+    const f = z.object({ sociedad_id: z.coerce.number().int().optional(), anio: z.coerce.number().int().optional() }).parse(req.query);
+    const now = new Date();
+    const anio = f.anio ?? now.getFullYear();
+    const mesActual = anio === now.getFullYear() ? now.getMonth() + 1 : 12;
+    return coberturaTarjetas(getDb(), anio, mesActual, f.sociedad_id);
   });
 
   app.get("/api/tarjetas/:id", async (req) => {

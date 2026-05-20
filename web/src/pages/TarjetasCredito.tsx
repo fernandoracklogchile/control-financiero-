@@ -4,11 +4,12 @@ import { api } from "../lib/api";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha } from "../lib/formato";
 import { Icon } from "../components/Icon";
-import type { TarjetaEstado, TarjetaMovimiento, SuscripcionResumen } from "../lib/types";
+import type { TarjetaEstado, TarjetaMovimiento, SuscripcionResumen, CoberturaTarjetas } from "../lib/types";
 
 const TIPO_LABEL: Record<string, string> = {
   suscripcion: "Suscripción", compra: "Compra", cuota: "Cuota", abono: "Abono", cargo: "Cargo",
 };
+const MESES_TC = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 export function TarjetasCredito(): JSX.Element {
   const { sociedadActiva } = useFiltros();
@@ -16,11 +17,13 @@ export function TarjetasCredito(): JSX.Element {
   const [vista, setVista] = useState<"estados" | "suscripciones">("estados");
   const [estados, setEstados] = useState<TarjetaEstado[]>([]);
   const [susc, setSusc] = useState<SuscripcionResumen[]>([]);
+  const [cob, setCob] = useState<CoberturaTarjetas | null>(null);
   const [detalleId, setDetalleId] = useState<number | null>(null);
 
   function recargar(): void {
     api.tarjetas(sid).then((r) => setEstados(r.estados)).catch(console.error);
     api.tarjetasSuscripciones(sid).then((r) => setSusc(r.suscripciones)).catch(console.error);
+    api.tarjetasCobertura(sid).then(setCob).catch(console.error);
   }
   useEffect(recargar, [sociedadActiva]);
 
@@ -47,6 +50,50 @@ export function TarjetasCredito(): JSX.Element {
         <Resumen k="Suscripciones activas" v={String(susc.length)} />
         <Resumen k="Gasto mensual en suscripciones" v={formatoCLP(totalSusc)} tone="warn" />
       </div>
+
+      {vista === "estados" && cob && cob.tarjetas.length > 0 && (
+        <div className="panel p-5">
+          <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon name="calendar" size={17} /></span>
+              <div>
+                <div className="font-bold text-slate-800">Cobertura por tarjeta {cob.anio}</div>
+                <div className="text-xs text-slate-500">Qué meses tiene cargado su estado de cuenta cada tarjeta (hasta {MESES_TC[cob.mes_actual - 1]}).</div>
+              </div>
+            </div>
+            {cob.faltantes.length === 0
+              ? <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"><Icon name="check" size={14} /> Al día</span>
+              : <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-sm font-semibold text-rose-700"><Icon name="alert" size={14} /> Faltan {cob.faltantes.length}</span>}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-center text-xs">
+              <thead><tr className="text-slate-400">
+                <th className="px-2 py-1 text-left font-semibold">Tarjeta</th>
+                {MESES_TC.map((m, i) => <th key={m} className={clsx("px-1 py-1 font-semibold", i + 1 > cob.mes_actual && "text-slate-300")}>{m}</th>)}
+              </tr></thead>
+              <tbody>
+                {cob.tarjetas.map((t) => (
+                  <tr key={`${t.sociedad_id}-${t.n_tarjeta}`} className="border-t border-slate-100">
+                    <td className="px-2 py-1.5 text-left font-medium text-slate-700">···· {t.n_tarjeta} <span className="text-[0.6rem] text-slate-400">{t.alias}</span></td>
+                    {t.meses.map((ok, i) => {
+                      const futuro = i + 1 > cob.mes_actual;
+                      return (
+                        <td key={i} className="px-1 py-1.5">
+                          <span title={`${MESES_TC[i]}: ${futuro ? "futuro" : ok ? "cargado" : "FALTA"}`}
+                            className={clsx("inline-grid h-5 w-5 place-items-center rounded-md text-[0.65rem] font-bold",
+                              futuro ? "bg-slate-50 text-slate-300" : ok ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700")}>
+                            {futuro ? "·" : ok ? "✓" : "✗"}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {vista === "estados" ? (
         <div className="panel overflow-hidden">
