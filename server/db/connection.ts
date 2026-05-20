@@ -25,6 +25,15 @@ function runMigrations(db: DB): void {
   if (!has("vencimiento_origen")) db.exec("ALTER TABLE documentos ADD COLUMN vencimiento_origen TEXT");
   db.prepare("INSERT OR IGNORE INTO config (clave, valor) VALUES ('plazo_default_dias', '30')").run();
 
+  // Compras v2: medio de pago, respaldo, rendición y compras personales.
+  if (!has("medio_pago")) db.exec("ALTER TABLE documentos ADD COLUMN medio_pago TEXT");
+  if (!has("plazo_credito_dias")) db.exec("ALTER TABLE documentos ADD COLUMN plazo_credito_dias INTEGER");
+  if (!has("comprobante_path")) db.exec("ALTER TABLE documentos ADD COLUMN comprobante_path TEXT");
+  if (!has("rendicion_empleado")) db.exec("ALTER TABLE documentos ADD COLUMN rendicion_empleado TEXT");
+  if (!has("rendicion_reembolsada")) db.exec("ALTER TABLE documentos ADD COLUMN rendicion_reembolsada INTEGER NOT NULL DEFAULT 0");
+  if (!has("compra_personal")) db.exec("ALTER TABLE documentos ADD COLUMN compra_personal INTEGER NOT NULL DEFAULT 0");
+  if (!has("compra_personal_persona")) db.exec("ALTER TABLE documentos ADD COLUMN compra_personal_persona TEXT");
+
   // Control de créditos: cupo opcional por proveedor.
   const condCols = db.prepare("PRAGMA table_info(condiciones_proveedor)").all() as { name: string }[];
   if (!condCols.some((c) => c.name === "cupo")) {

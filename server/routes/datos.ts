@@ -51,7 +51,10 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
               FROM oc_factura ofac
               JOIN oc_centro oc ON oc.oc_id = ofac.oc_id
               JOIN notas_venta nv ON nv.id = oc.nota_venta_id
-             WHERE ofac.documento_id = d.id) AS centros_nv
+             WHERE ofac.documento_id = d.id) AS centros_nv,
+           (SELECT GROUP_CONCAT(o.folio_oc)
+              FROM oc_factura ofac JOIN ordenes_compra o ON o.id = ofac.oc_id
+             WHERE ofac.documento_id = d.id) AS ocs_asociadas
          FROM documentos d
          JOIN sociedades s ON s.id = d.sociedad_id
          WHERE ${where.join(" AND ")}

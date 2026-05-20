@@ -11,6 +11,7 @@ import { registerDatosRoutes } from "./routes/datos.js";
 import { registerOcRoutes } from "./routes/oc.js";
 import { registerNotasVentaRoutes } from "./routes/notasVenta.js";
 import { registerComprasRoutes } from "./routes/compras.js";
+import { registerFacturasRoutes } from "./routes/facturas.js";
 
 const PORT = Number(process.env.PORT ?? 3838);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -57,6 +58,7 @@ await registerDatosRoutes(app);
 await registerOcRoutes(app);
 await registerNotasVentaRoutes(app);
 await registerComprasRoutes(app);
+await registerFacturasRoutes(app);
 
 // En producción, servir el bundle estático del cliente desde dist/public.
 const __dirname = dirname(fileURLToPath(import.meta.url));
