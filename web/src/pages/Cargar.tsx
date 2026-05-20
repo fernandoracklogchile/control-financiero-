@@ -403,11 +403,18 @@ function ZonaTarjeta({ sociedadId, onError, onDone }: { sociedadId: number; onEr
         </span>
       </label>
       {res && (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-          <Dato k="Tarjeta" v={`···· ${res.n_tarjeta}`} />
-          <Dato k="Movimientos" v={formatoNumero(res.movimientos)} />
-          <Dato k="Total facturado" v={formatoCLP(res.total)} />
-        </div>
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+            <Dato k="Tarjeta" v={`···· ${res.n_tarjeta}`} />
+            <Dato k="Movimientos" v={formatoNumero(res.movimientos)} />
+            <Dato k="Total facturado" v={formatoCLP(res.total)} />
+          </div>
+          {res.duplicado && (
+            <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-700">
+              <Icon name="alert" size={14} /> Este estado de cuenta ya estaba cargado (no se duplicó).
+            </div>
+          )}
+        </>
       )}
     </div>
   );

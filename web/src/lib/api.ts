@@ -187,6 +187,11 @@ export const api = {
   tarjetas: (sociedad_id?: number) => getJson<{ estados: import("./types").TarjetaEstado[] }>(`/api/tarjetas${toQs({ sociedad_id })}`),
   tarjetaDetalle: (id: number) => getJson<{ estado: import("./types").TarjetaEstado; movimientos: import("./types").TarjetaMovimiento[] }>(`/api/tarjetas/${id}`),
   tarjetasSuscripciones: (sociedad_id?: number) => getJson<{ suscripciones: import("./types").SuscripcionResumen[] }>(`/api/tarjetas/suscripciones${toQs({ sociedad_id })}`),
+  async borrarTarjeta(id: number) {
+    const r = await fetch(`/api/tarjetas/${id}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
   async uploadTarjeta(file: File, sociedad_id?: number) {
     const fd = new FormData(); fd.append("file", file);
     const r = await fetch(`/api/cargar/tarjeta${toQs({ sociedad_id })}`, { method: "POST", body: fd });

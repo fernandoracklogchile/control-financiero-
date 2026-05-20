@@ -123,12 +123,14 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
   const [facturas, setFacturas] = useState<NvFacturaLink[]>([]);
   const [costos, setCostos] = useState<NvCostoLink[]>([]);
   const [er, setEr] = useState<EstadoResultadoNv | null>(null);
+  const [resumen, setResumen] = useState<ResumenNv | null>(null);
   const [ocs, setOcs] = useState<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }[]>([]);
   const [sug, setSug] = useState<FacturaVentaSugerida[]>([]);
   const [costoSug, setCostoSug] = useState<CostoSugerido[]>([]);
+  const [pct, setPct] = useState<Record<number, string>>({});
 
   function cargar(): void {
-    api.notaVentaDetalle(id).then((r) => { setNota(r.nota); setFacturas(r.facturas); setCostos(r.costos); setOcs(r.ocs); setEr(r.estado_resultado); }).catch(console.error);
+    api.notaVentaDetalle(id).then((r) => { setNota(r.nota); setFacturas(r.facturas); setCostos(r.costos); setOcs(r.ocs); setEr(r.estado_resultado); setResumen(r.resumen); }).catch(console.error);
     api.nvFacturasSugeridas(id).then((r) => setSug(r.sugerencias)).catch(console.error);
     api.nvCostosSugeridos(id, sid).then((r) => setCostoSug(r.sugerencias)).catch(console.error);
   }
@@ -136,13 +138,17 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
 
   async function asociar(f: FacturaVentaSugerida): Promise<void> { await api.nvAsociarFactura(id, f.id, f.neto); cargar(); onChange(); }
   async function quitar(docId: number): Promise<void> { await api.nvDesasociarFactura(id, docId); cargar(); onChange(); }
-  async function asociarCosto(f: CostoSugerido): Promise<void> { await api.nvAsociarCosto(id, f.id, f.neto); cargar(); onChange(); }
+  async function asociarCosto(f: CostoSugerido): Promise<void> {
+    const p = Number(pct[f.id] ?? "100") || 100;
+    await api.nvAsociarCosto(id, f.id, Math.round((f.neto * p) / 100));
+    cargar(); onChange();
+  }
   async function quitarCosto(docId: number): Promise<void> { await api.nvDesasociarCosto(id, docId); cargar(); onChange(); }
 
   return (
     <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/30" onClick={onClose}>
       <div className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-elevated" onClick={(e) => e.stopPropagation()}>
-        {!nota || !er ? <div className="text-sm text-slate-400">Cargando…</div> : (
+        {!nota || !er || !resumen ? <div className="text-sm text-slate-400">Cargando…</div> : (
           <>
             <div className="flex items-start justify-between">
               <div>
@@ -168,6 +174,21 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* Facturación y cobranza: debe cuadrar con la venta neta de la NV */}
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="eyebrow mb-2">Facturación vs venta neta</div>
+              <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                <Mini k="Venta neta (NV)" v={formatoCLP(resumen.neto)} />
+                <Mini k="Facturado" v={`${formatoCLP(resumen.facturado)} (${Math.round(resumen.cobertura * 100)}%)`} />
+                <Mini k="Por facturar" v={formatoCLP(resumen.por_facturar)} />
+                <Mini k="Cobrado / por cobrar" v={`${formatoCLP(resumen.cobrado)} / ${formatoCLP(resumen.facturado - resumen.cobrado)}`} />
+              </div>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100" title="Facturado + Por facturar = Venta neta">
+                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.round(resumen.cobertura * 100))}%` }} />
+              </div>
+              <p className="mt-1.5 text-[0.7rem] text-slate-400">Facturado + por facturar = venta neta · {formatoCLP(resumen.facturado)} + {formatoCLP(resumen.por_facturar)} = {formatoCLP(resumen.neto)}</p>
             </div>
 
             <Seccion titulo="Ingresos · facturas de venta asociadas">
@@ -222,14 +243,23 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
               )}
               {costoSug.length > 0 && (
                 <div className="mt-2 rounded-lg bg-slate-50 p-2">
-                  <div className="mb-1 text-[0.65rem] font-semibold uppercase text-slate-400">Facturas de compra sin OC</div>
-                  <ul className="space-y-1 max-h-48 overflow-y-auto">
-                    {costoSug.map((f) => (
-                      <li key={f.id} className="flex items-center justify-between px-1 text-sm">
-                        <span>Folio <span className="num font-semibold">{f.folio}</span> · {f.nombre} · {formatoCLP(f.neto)}</span>
-                        <button type="button" onClick={() => void asociarCosto(f)} className="text-xs font-semibold text-brand-600 hover:underline">Asignar costo</button>
+                  <div className="mb-1 text-[0.65rem] font-semibold uppercase text-slate-400">Facturas de compra sin OC — puedes imputar un % de cada factura</div>
+                  <ul className="space-y-1 max-h-56 overflow-y-auto">
+                    {costoSug.map((f) => {
+                      const p = Number(pct[f.id] ?? "100") || 0;
+                      return (
+                      <li key={f.id} className="flex items-center justify-between gap-2 px-1 text-sm">
+                        <span className="flex-1 truncate">Folio <span className="num font-semibold">{f.folio}</span> · {f.nombre} · {formatoCLP(f.neto)}</span>
+                        <span className="flex items-center gap-1">
+                          <input type="number" min={1} max={100} value={pct[f.id] ?? "100"} onChange={(e) => setPct({ ...pct, [f.id]: e.target.value })}
+                            className="num w-12 rounded border border-slate-200 px-1 py-0.5 text-right text-xs" />
+                          <span className="text-xs text-slate-400">%</span>
+                          <span className="num w-20 text-right text-xs text-slate-500">{formatoCLP(Math.round((f.neto * p) / 100))}</span>
+                          <button type="button" onClick={() => void asociarCosto(f)} className="text-xs font-semibold text-brand-600 hover:underline">Asignar</button>
+                        </span>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </div>
               )}

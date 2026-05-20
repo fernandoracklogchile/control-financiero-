@@ -58,6 +58,7 @@ export function TarjetasCredito(): JSX.Element {
                 <th className="px-4 py-3 text-left font-semibold">Período</th>
                 <th className="px-4 py-3 text-right font-semibold">Total facturado</th>
                 <th className="px-4 py-3 text-right font-semibold">Movs.</th>
+                <th className="px-4 py-3 text-right font-semibold"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -68,9 +69,13 @@ export function TarjetasCredito(): JSX.Element {
                   <td className="num px-4 py-2.5 text-slate-600">{formatoFecha(e.periodo_desde)} – {formatoFecha(e.periodo_hasta)}</td>
                   <td className="num px-4 py-2.5 text-right font-semibold text-slate-800">{formatoCLP(e.total_facturado)}</td>
                   <td className="num px-4 py-2.5 text-right text-slate-500">{e.n_movimientos}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); if (window.confirm(`¿Eliminar el estado de cuenta de la tarjeta ···· ${e.n_tarjeta} (${e.sociedad_alias})?`)) api.borrarTarjeta(e.id).then(recargar).catch(console.error); }}
+                      className="text-xs font-semibold text-rose-600 hover:underline">Eliminar</button>
+                  </td>
                 </tr>
               ))}
-              {estados.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-sm text-slate-400">Sin estados de cuenta. Súbelos en «Cargar archivos → Estado de cuenta TC (PDF)».</td></tr>}
+              {estados.length === 0 && <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">Sin estados de cuenta. Súbelos en «Cargar archivos → Estado de cuenta TC (PDF)».</td></tr>}
             </tbody>
           </table>
         </div>

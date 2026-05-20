@@ -2,10 +2,11 @@ import type { Database } from "better-sqlite3";
 
 export const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-const TIPOS: { tipo: "compras" | "ventas" | "cartola"; label: string }[] = [
+const TIPOS: { tipo: "compras" | "ventas" | "cartola" | "tarjeta"; label: string }[] = [
   { tipo: "compras", label: "Libro de compras" },
   { tipo: "ventas", label: "Libro de ventas" },
   { tipo: "cartola", label: "Cartola" },
+  { tipo: "tarjeta", label: "Tarjeta de crédito" },
 ];
 
 export interface CoberturaTipo { tipo: string; label: string; meses: boolean[]; }
@@ -44,6 +45,9 @@ export function coberturaCargas(db: Database, anio: number, mesActual: number): 
   marcar(db.prepare(
     "SELECT sociedad_id sid, strftime('%Y-%m', fecha) m FROM movimientos_banco WHERE fecha LIKE ? GROUP BY sid, m"
   ).all(like) as { sid: number; m: string }[], "cartola");
+  marcar(db.prepare(
+    "SELECT sociedad_id sid, strftime('%Y-%m', fecha) m FROM tarjeta_movimientos WHERE fecha LIKE ? GROUP BY sid, m"
+  ).all(like) as { sid: number; m: string }[], "tarjeta");
 
   const faltantes: CoberturaResult["faltantes"] = [];
   const resSociedades: CoberturaSociedad[] = sociedades.map((s) => ({

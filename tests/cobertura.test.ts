@@ -42,8 +42,8 @@ describe("coberturaCargas", () => {
     // RACKLOG: falta compras mar, ventas ene/feb/mar, cartola feb/mar → 8 faltantes
     const faltRacklogCompras = r.faltantes.filter((f) => f.alias === "RACKLOG" && f.tipo_label === "Libro de compras");
     expect(faltRacklogCompras.map((f) => f.mes)).toEqual([3]);
-    // AFD: todo falta (3 tipos × 3 meses = 9)
+    // AFD: todo falta (4 tipos × 3 meses = 12)
     const faltAfd = r.faltantes.filter((f) => f.alias === "AFD");
-    expect(faltAfd.length).toBe(9);
+    expect(faltAfd.length).toBe(12);
   });
 });
