@@ -193,4 +193,37 @@ CREATE TABLE IF NOT EXISTS oc_centro (
   FOREIGN KEY(nota_venta_id) REFERENCES notas_venta(id) ON DELETE CASCADE,
   UNIQUE(oc_id, nota_venta_id)
 );
+
+-- ===== Módulo Salidas (pagos sin factura: créditos, cuotas, flujo de caja) =====
+CREATE TABLE IF NOT EXISTS salidas (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  sociedad_id INTEGER NOT NULL,
+  nombre      TEXT NOT NULL,
+  tipo        TEXT NOT NULL,
+  acreedor    TEXT,
+  monto_total INTEGER NOT NULL DEFAULT 0,
+  n_cuotas    INTEGER NOT NULL DEFAULT 0,
+  recurrente  INTEGER NOT NULL DEFAULT 0,
+  notas       TEXT,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(sociedad_id) REFERENCES sociedades(id)
+);
+
+CREATE TABLE IF NOT EXISTS salida_cuotas (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  salida_id         INTEGER NOT NULL,
+  numero            INTEGER NOT NULL,
+  periodo           TEXT,
+  descripcion       TEXT,
+  monto             INTEGER NOT NULL DEFAULT 0,
+  fecha_vencimiento DATE,
+  estado            TEXT NOT NULL DEFAULT 'pendiente',
+  fecha_pago        DATE,
+  tipo_pago         TEXT,
+  comprobante_path  TEXT,
+  created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(salida_id) REFERENCES salidas(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_cuotas_salida ON salida_cuotas(salida_id);
+CREATE INDEX IF NOT EXISTS idx_cuotas_venc ON salida_cuotas(fecha_vencimiento);
 `;
