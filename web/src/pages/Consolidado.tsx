@@ -63,8 +63,8 @@ export function Consolidado(): JSX.Element {
                       <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="gCompras" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#e0851e" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#e0851e" stopOpacity={0} />
+                      <stop offset="0%" stopColor="#f97316" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#f97316" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
@@ -73,7 +73,7 @@ export function Consolidado(): JSX.Element {
                   <Tooltip formatter={(v: number) => formatoCLP(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Area type="monotone" dataKey="Ventas" stroke="#10b981" strokeWidth={2} fill="url(#gVentas)" />
-                  <Area type="monotone" dataKey="Compras" stroke="#e0851e" strokeWidth={2} fill="url(#gCompras)" />
+                  <Area type="monotone" dataKey="Compras" stroke="#f97316" strokeWidth={2} fill="url(#gCompras)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -92,7 +92,7 @@ export function Consolidado(): JSX.Element {
                     <Tooltip formatter={(v: number) => formatoCLP(v)} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Bar dataKey="Ventas" radius={[4, 4, 0, 0]} fill="#10b981" />
-                    <Bar dataKey="Compras" radius={[4, 4, 0, 0]} fill="#e0851e" />
+                    <Bar dataKey="Compras" radius={[4, 4, 0, 0]} fill="#f97316" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

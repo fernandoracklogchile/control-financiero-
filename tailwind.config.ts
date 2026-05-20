@@ -9,19 +9,19 @@ export default {
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
-        // Brand RACKLOG — naranja pastel (del logo)
+        // Brand RACKLOG — naranja vivo (más fuerte)
         brand: {
-          50: "#fdf6ec",
-          100: "#fae9cf",
-          200: "#f4d29e",
-          300: "#edb566",
-          400: "#e89a3a",
-          500: "#e0851e",
-          600: "#c46e15",
-          700: "#a3590f",
-          800: "#844810",
-          900: "#6e3c11",
-          950: "#3f2208",
+          50: "#fff7ed",
+          100: "#ffedd5",
+          200: "#fed7aa",
+          300: "#fdba74",
+          400: "#fb923c",
+          500: "#f97316",
+          600: "#ea580c",
+          700: "#c2410c",
+          800: "#9a3412",
+          900: "#7c2d12",
+          950: "#431407",
         },
         // Sidebar / chrome — plomo/carbón cálido (suave, no navy)
         ink: {
@@ -49,7 +49,7 @@ export default {
       boxShadow: {
         card: "0 1px 2px 0 rgb(58 58 58 / 0.04), 0 1px 3px 0 rgb(58 58 58 / 0.06)",
         elevated: "0 4px 16px -4px rgb(58 58 58 / 0.10), 0 2px 6px -2px rgb(58 58 58 / 0.06)",
-        glow: "0 0 0 1px rgb(224 133 30 / 0.14), 0 8px 24px -8px rgb(224 133 30 / 0.35)",
+        glow: "0 0 0 1px rgb(249 115 22 / 0.16), 0 8px 24px -8px rgb(249 115 22 / 0.40)",
       },
       borderRadius: {
         xl: "0.875rem",

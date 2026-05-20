@@ -48,7 +48,7 @@ export function DashboardIngresos(): JSX.Element {
                 <BarChart
                   data={[
                     { name: "Por facturar", monto: k.por_facturar, fill: "#fbbf24" },
-                    { name: "Por cobrar", monto: k.por_cobrar, fill: "#e0851e" },
+                    { name: "Por cobrar", monto: k.por_cobrar, fill: "#f97316" },
                     { name: "Cobrado", monto: k.cobrado, fill: "#34d399" },
                   ]}
                   margin={{ top: 8, right: 12, left: 8, bottom: 4 }}
@@ -57,7 +57,7 @@ export function DashboardIngresos(): JSX.Element {
                   <YAxis tickFormatter={(v) => formatoCLPCompacto(v as number)} tick={{ fontSize: 11 }} stroke="#94a3b8" width={64} />
                   <Tooltip formatter={(v: number) => formatoCLP(v)} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                   <Bar dataKey="monto" radius={[4, 4, 0, 0]}>
-                    {["#fbbf24", "#e0851e", "#34d399"].map((c) => <Cell key={c} fill={c} />)}
+                    {["#fbbf24", "#f97316", "#34d399"].map((c) => <Cell key={c} fill={c} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
