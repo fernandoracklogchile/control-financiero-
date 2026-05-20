@@ -10,9 +10,11 @@ export type PaginaId =
   | "salidas"
   | "creditos"
   | "vencimientos"
-  | "notas-venta"
-  | "cargar"
+  | "dashboard-ingresos"
   | "cobrar"
+  | "notas-venta"
+  | "flujo-proyectado"
+  | "cargar"
   | "dashboard";
 
 interface NavItem {
@@ -22,20 +24,23 @@ interface NavItem {
   hint: string;
 }
 
-// Todo lo de compras vive bajo un grupo colapsable "Compras".
 const compras: NavItem[] = [
   { id: "dashboard-compras", label: "Dashboard compras", icon: "gauge", hint: "Resumen" },
   { id: "pagar", label: "Libro de compras", icon: "receipt", hint: "Facturas" },
   { id: "ordenes", label: "Órdenes de compra", icon: "clipboard", hint: "OC y facturación" },
   { id: "creditos", label: "Control de créditos", icon: "building", hint: "Plazos y cupos" },
   { id: "egresos", label: "Egresos", icon: "wallet", hint: "Pagos realizados" },
-  { id: "salidas", label: "Salidas", icon: "landmark", hint: "Créditos y flujo de caja" },
-  { id: "notas-venta", label: "Notas de venta", icon: "file-text", hint: "Margen" },
+  { id: "salidas", label: "Salidas", icon: "landmark", hint: "Créditos y flujo" },
   { id: "vencimientos", label: "Vencimientos", icon: "calendar", hint: "Próximos pagos" },
+];
+const ingresos: NavItem[] = [
+  { id: "dashboard-ingresos", label: "Dashboard ingresos", icon: "gauge", hint: "Resumen" },
+  { id: "cobrar", label: "Libro de ventas", icon: "trending-up", hint: "Facturas emitidas" },
+  { id: "notas-venta", label: "Notas de venta", icon: "file-text", hint: "Centro de costo y margen" },
+  { id: "flujo-proyectado", label: "Flujo proyectado", icon: "calendar", hint: "Próximamente" },
 ];
 const otros: NavItem[] = [
   { id: "cargar", label: "Cargar archivos", icon: "upload", hint: "SII, cartola, OC, NV" },
-  { id: "cobrar", label: "Por cobrar", icon: "trending-up", hint: "Ventas" },
 ];
 
 interface SidebarProps {
@@ -45,7 +50,7 @@ interface SidebarProps {
 
 export function Sidebar({ activa, onCambiar }: SidebarProps): JSX.Element {
   const [comprasAbierto, setComprasAbierto] = useState(true);
-  const comprasActiva = compras.some((i) => i.id === activa);
+  const [ingresosAbierto, setIngresosAbierto] = useState(true);
 
   function NavButton({ it }: { it: NavItem }): JSX.Element {
     const active = activa === it.id;
@@ -101,30 +106,9 @@ export function Sidebar({ activa, onCambiar }: SidebarProps): JSX.Element {
       </div>
 
       <nav className="relative flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {/* Grupo Compras */}
-        <button
-          type="button"
-          onClick={() => setComprasAbierto((v) => !v)}
-          className={clsx(
-            "w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-colors",
-            comprasActiva ? "text-white" : "text-slate-300 hover:text-white"
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <span className="grid place-items-center h-7 w-7 rounded-lg bg-brand-500/20 text-brand-300">
-              <Icon name="trending-down" size={15} />
-            </span>
-            <span className="text-sm font-bold tracking-wide">Compras</span>
-          </span>
-          <Icon name={comprasAbierto ? "chevron-up" : "chevron-down"} size={15} className="text-slate-500" />
-        </button>
-        {comprasAbierto && (
-          <div className="space-y-1 pl-2 border-l border-white/[0.06] ml-3">
-            {compras.map((it) => (
-              <NavButton key={it.id} it={it} />
-            ))}
-          </div>
-        )}
+        <Grupo titulo="Compras" icon="trending-down" items={compras} abierto={comprasAbierto} onToggle={() => setComprasAbierto((v) => !v)} activa={activa} NavButton={NavButton} />
+        <div className="pt-2" />
+        <Grupo titulo="Ingresos" icon="trending-up" items={ingresos} abierto={ingresosAbierto} onToggle={() => setIngresosAbierto((v) => !v)} activa={activa} NavButton={NavButton} />
 
         <div className="px-3 pt-4 pb-1">
           <div className="h-px bg-white/[0.06]" />
@@ -141,6 +125,36 @@ export function Sidebar({ activa, onCambiar }: SidebarProps): JSX.Element {
         </div>
       </div>
     </aside>
+  );
+}
+
+function Grupo({ titulo, icon, items, abierto, onToggle, activa, NavButton }: {
+  titulo: string; icon: IconName; items: NavItem[]; abierto: boolean; onToggle: () => void;
+  activa: PaginaId; NavButton: (p: { it: NavItem }) => JSX.Element;
+}): JSX.Element {
+  const grupoActivo = items.some((i) => i.id === activa);
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        onClick={onToggle}
+        className={clsx("w-full flex items-center justify-between rounded-xl px-3 py-2 text-left transition-colors",
+          grupoActivo ? "text-white" : "text-slate-300 hover:text-white")}
+      >
+        <span className="flex items-center gap-2">
+          <span className="grid place-items-center h-7 w-7 rounded-lg bg-brand-500/20 text-brand-300">
+            <Icon name={icon} size={15} />
+          </span>
+          <span className="text-sm font-bold tracking-wide">{titulo}</span>
+        </span>
+        <Icon name={abierto ? "chevron-up" : "chevron-down"} size={15} className="text-slate-500" />
+      </button>
+      {abierto && (
+        <div className="space-y-1 pl-2 border-l border-white/[0.06] ml-3">
+          {items.map((it) => <NavButton key={it.id} it={it} />)}
+        </div>
+      )}
+    </div>
   );
 }
 

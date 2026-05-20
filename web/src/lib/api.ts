@@ -19,6 +19,8 @@ import type {
   SalidaCuota,
   FlujoMes,
   TipoSalida,
+  KpisIngresos,
+  FacturaVentaSugerida,
 } from "./types";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -128,9 +130,25 @@ export const api = {
     getJson<{ incompletas: OrdenCompra[] }>(`/api/oc/reporte/incompletas${toQs({ sociedad_id })}`),
   notasVenta: (sociedad_id?: number) => getJson<{ notas: NotaVenta[] }>(`/api/notas-venta${toQs({ sociedad_id })}`),
   notaVentaDetalle: (id: number) =>
-    getJson<{ nota: NotaVenta; ocs: Array<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }>; margen: NotaVenta }>(`/api/notas-venta/${id}`),
+    getJson<{
+      nota: NotaVenta;
+      ocs: Array<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }>;
+      facturas: import("./types").NvFacturaLink[];
+      resumen: import("./types").ResumenNv;
+      margen: NotaVenta;
+    }>(`/api/notas-venta/${id}`),
   crearNotaVenta: (sociedad_id: number, body: Record<string, unknown>) =>
     postJson<{ ok: boolean; id: number }>(`/api/notas-venta?sociedad_id=${sociedad_id}`, body),
+  // Ingresos
+  ingresosDashboard: (sociedad_id?: number) => getJson<KpisIngresos>(`/api/ingresos/dashboard${toQs({ sociedad_id })}`),
+  nvFacturasSugeridas: (id: number) => getJson<{ sugerencias: FacturaVentaSugerida[] }>(`/api/notas-venta/${id}/facturas-sugeridas`),
+  nvAsociarFactura: (id: number, documento_id: number, monto_asociado: number) =>
+    postJson<{ ok: boolean }>(`/api/notas-venta/${id}/asociar-factura`, { documento_id, monto_asociado }),
+  async nvDesasociarFactura(id: number, docId: number) {
+    const r = await fetch(`/api/notas-venta/${id}/asociar-factura/${docId}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
   dashboardCompras: (f: { sociedad_id?: number; desde?: string; hasta?: string } = {}) =>
     getJson<DashboardCompras>(`/api/compras/dashboard${toQs(f)}`),
   async uploadOcExcel(file: File, sociedad_id: number): Promise<{ ok: boolean; nuevas: number; duplicadas: number; lineas: number; autoAsociadas: number }> {

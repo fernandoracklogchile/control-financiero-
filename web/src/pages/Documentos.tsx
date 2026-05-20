@@ -239,12 +239,12 @@ export function Documentos({ tipo }: Props): JSX.Element {
     <div className="p-6 space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="eyebrow">{esVenta ? "Cobranza" : "Compras"}</p>
+          <p className="eyebrow">{esVenta ? "Ingresos" : "Compras"}</p>
           <h2 className="text-2xl font-extrabold text-slate-900 mt-1">
-            {esVenta ? "Cuentas por Cobrar" : "Libro de Compras"}
+            {esVenta ? "Libro de Ventas" : "Libro de Compras"}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            {esVenta ? "Facturas emitidas pendientes de cobro." : "Facturas recibidas: fechas, vencimiento, asociación a OC y pago con respaldo."}
+            {esVenta ? "Facturas emitidas: facturado y cobranza." : "Facturas recibidas: fechas, vencimiento, asociación a OC y pago con respaldo."}
           </p>
         </div>
 

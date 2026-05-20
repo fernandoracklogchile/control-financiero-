@@ -165,6 +165,8 @@ export interface NotaVenta {
   cliente: string | null;
   rut_cliente: string | null;
   fecha_emision: string | null;
+  fecha_entrega: string | null;
+  tipo_entrega: "contra_materiales" | "contra_proyecto" | null;
   forma_pago: string | null;
   neto: number;
   iva: number;
@@ -174,6 +176,14 @@ export interface NotaVenta {
   costo: number;
   margen: number;
   margen_pct: number;
+}
+
+export interface ResumenNv { neto: number; facturado: number; cobertura: number; por_facturar: number; cobrado: number; }
+export interface FacturaVentaSugerida { id: number; folio: number; fecha: string; neto: number; total: number; estado_pago: string; }
+export interface NvFacturaLink { link_id: number; monto_asociado: number; documento_id: number; folio: number; fecha: string; neto: number; total: number; estado_pago: string; }
+export interface KpisIngresos {
+  total_facturado: number; nv_total: number; nv_facturado: number; nv_facturado_pct: number;
+  por_facturar: number; por_cobrar: number; cobrado: number;
 }
 
 export interface DashboardCompras {

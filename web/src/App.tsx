@@ -11,6 +11,7 @@ import { NotasVenta } from "./pages/NotasVenta";
 import { DashboardCompras } from "./pages/DashboardCompras";
 import { Egresos } from "./pages/Egresos";
 import { Salidas } from "./pages/Salidas";
+import { DashboardIngresos, FlujoProyectado } from "./pages/DashboardIngresos";
 import { api } from "./lib/api";
 import type { Sociedad } from "./lib/types";
 
@@ -33,6 +34,8 @@ export function App(): JSX.Element {
   else if (pagina === "notas-venta") content = <NotasVenta />;
   else if (pagina === "egresos") content = <Egresos />;
   else if (pagina === "salidas") content = <Salidas />;
+  else if (pagina === "dashboard-ingresos") content = <DashboardIngresos />;
+  else if (pagina === "flujo-proyectado") content = <FlujoProyectado />;
   else content = <Documentos tipo="compras" />;
 
   return (
