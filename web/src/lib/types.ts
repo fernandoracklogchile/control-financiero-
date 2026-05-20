@@ -211,6 +211,13 @@ export interface Consolidado {
   mensual: { periodo: string; compras: number; ventas: number }[];
 }
 
+export interface CoberturaCargas {
+  anio: number;
+  mes_actual: number;
+  sociedades: { sociedad_id: number; alias: string; tipos: { tipo: string; label: string; meses: boolean[] }[] }[];
+  faltantes: { alias: string; tipo_label: string; mes: number; mes_label: string }[];
+}
+
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {
   producto_id: number; nombre: string; nv_completadas: number;

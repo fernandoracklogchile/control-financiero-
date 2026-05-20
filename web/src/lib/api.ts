@@ -164,6 +164,7 @@ export const api = {
     return r.json();
   },
   proyeccionProductos: (sociedad_id?: number) => getJson<{ proyeccion: ProyeccionProducto[] }>(`/api/productos/proyeccion${toQs({ sociedad_id })}`),
+  cobertura: (anio?: number) => getJson<import("./types").CoberturaCargas>(`/api/cargas/cobertura${toQs({ anio })}`),
   tagProductoNv: (nvId: number, producto_id: number) => postJson<{ ok: boolean }>(`/api/notas-venta/${nvId}/producto`, { producto_id }),
   dashboardCompras: (f: { sociedad_id?: number; desde?: string; hasta?: string } = {}) =>
     getJson<DashboardCompras>(`/api/compras/dashboard${toQs(f)}`),

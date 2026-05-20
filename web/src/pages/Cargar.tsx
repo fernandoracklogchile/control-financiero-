@@ -4,7 +4,92 @@ import { api, type ResultadoXml } from "../lib/api";
 import { formatoCLP, formatoFecha, formatoNumero } from "../lib/formato";
 import { Icon } from "../components/Icon";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
-import type { Carga, ResultadoCarga } from "../lib/types";
+import type { Carga, ResultadoCarga, CoberturaCargas } from "../lib/types";
+
+const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+function CoberturaPanel(): JSX.Element {
+  const [cob, setCob] = useState<CoberturaCargas | null>(null);
+  useEffect(() => { api.cobertura().then(setCob).catch(console.error); }, []);
+  if (!cob) return <div className="text-sm text-slate-400">Cargando cobertura…</div>;
+
+  return (
+    <div className="panel p-5 animate-fade-up">
+      <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon name="calendar" size={17} /></span>
+          <div>
+            <div className="font-bold text-slate-800">Cobertura de carga {cob.anio}</div>
+            <div className="text-xs text-slate-500">Qué libros y cartolas están cargados por sociedad (hasta {MESES[cob.mes_actual - 1]}).</div>
+          </div>
+        </div>
+        {cob.faltantes.length === 0 ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"><Icon name="check" size={14} /> Todo al día</span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-sm font-semibold text-rose-700"><Icon name="alert" size={14} /> Faltan {cob.faltantes.length}</span>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        {cob.sociedades.map((s) => (
+          <div key={s.sociedad_id}>
+            <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">{s.alias}</div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-center text-xs">
+                <thead>
+                  <tr className="text-slate-400">
+                    <th className="px-2 py-1 text-left font-semibold">Tipo</th>
+                    {MESES.map((m, i) => (
+                      <th key={m} className={clsx("px-1 py-1 font-semibold", i + 1 > cob.mes_actual && "text-slate-300")}>{m}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.tipos.map((t) => (
+                    <tr key={t.tipo} className="border-t border-slate-100">
+                      <td className="px-2 py-1.5 text-left font-medium text-slate-700">{t.label}</td>
+                      {t.meses.map((ok, i) => {
+                        const futuro = i + 1 > cob.mes_actual;
+                        return (
+                          <td key={i} className="px-1 py-1.5">
+                            <span
+                              title={`${t.label} · ${MESES[i]}: ${futuro ? "futuro" : ok ? "cargado" : "FALTA"}`}
+                              className={clsx(
+                                "inline-grid h-5 w-5 place-items-center rounded-md text-[0.65rem] font-bold",
+                                futuro ? "bg-slate-50 text-slate-300"
+                                  : ok ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-rose-100 text-rose-700"
+                              )}
+                            >
+                              {futuro ? "·" : ok ? "✓" : "✗"}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {cob.faltantes.length > 0 && (
+        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3 text-sm text-rose-800">
+          <div className="mb-1 font-bold">Pendientes por cargar:</div>
+          <div className="flex flex-wrap gap-1.5">
+            {cob.faltantes.map((f, i) => (
+              <span key={i} className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+                {f.alias} · {f.tipo_label} · {f.mes_label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 type Tipo = "sii" | "cartola";
 
@@ -323,6 +408,8 @@ export function Cargar(): JSX.Element {
           duplicados.
         </p>
       </div>
+
+      <CoberturaPanel />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 stagger">
         <ZonaDrop
