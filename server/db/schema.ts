@@ -260,6 +260,19 @@ CREATE TABLE IF NOT EXISTS nv_producto (
   UNIQUE(nota_venta_id, producto_id)
 );
 
+-- Costo directo: factura de compra (sin OC) imputada a una nota de venta (estado de resultado).
+CREATE TABLE IF NOT EXISTS nv_costo (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  nota_venta_id  INTEGER NOT NULL,
+  documento_id   INTEGER NOT NULL,
+  monto          INTEGER NOT NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(nota_venta_id) REFERENCES notas_venta(id) ON DELETE CASCADE,
+  FOREIGN KEY(documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
+  UNIQUE(nota_venta_id, documento_id)
+);
+CREATE INDEX IF NOT EXISTS idx_nvcosto_nv ON nv_costo(nota_venta_id);
+
 -- Tarjetas de crédito: estados de cuenta + movimientos (suscripciones P.A.T., cuotas, cargos).
 CREATE TABLE IF NOT EXISTS tarjeta_estados (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,

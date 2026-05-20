@@ -176,7 +176,20 @@ export interface NotaVenta {
   costo: number;
   margen: number;
   margen_pct: number;
+  ingresos?: number;
+  egresos?: number;
+  resultado?: number;
+  resultado_pct?: number;
 }
+
+export interface EstadoResultadoNv {
+  nota_venta_id: number; ingresos: number; egresos: number; egresos_oc: number; egresos_facturas: number;
+  resultado: number; margen_pct: number;
+  ingresos_detalle: { concepto: string; monto: number; ref: string }[];
+  egresos_detalle: { concepto: string; monto: number; ref: string }[];
+}
+export interface CostoSugerido { id: number; folio: number; fecha: string; neto: number; total: number; nombre: string; }
+export interface NvCostoLink { link_id: number; monto: number; documento_id: number; folio: number; fecha: string; total: number; nombre_contraparte: string; }
 
 export interface ResumenNv { neto: number; facturado: number; cobertura: number; por_facturar: number; cobrado: number; }
 export interface FacturaVentaSugerida { id: number; folio: number; fecha: string; neto: number; total: number; estado_pago: string; }

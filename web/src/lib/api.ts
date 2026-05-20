@@ -138,7 +138,9 @@ export const api = {
       nota: NotaVenta;
       ocs: Array<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }>;
       facturas: import("./types").NvFacturaLink[];
+      costos: import("./types").NvCostoLink[];
       resumen: import("./types").ResumenNv;
+      estado_resultado: import("./types").EstadoResultadoNv;
       margen: NotaVenta;
     }>(`/api/notas-venta/${id}`),
   crearNotaVenta: (sociedad_id: number, body: Record<string, unknown>) =>
@@ -150,6 +152,16 @@ export const api = {
     postJson<{ ok: boolean }>(`/api/notas-venta/${id}/asociar-factura`, { documento_id, monto_asociado }),
   async nvDesasociarFactura(id: number, docId: number) {
     const r = await fetch(`/api/notas-venta/${id}/asociar-factura/${docId}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  // Estado de resultado (costos directos)
+  nvCostosSugeridos: (id: number, sociedad_id?: number) =>
+    getJson<{ sugerencias: import("./types").CostoSugerido[] }>(`/api/notas-venta/${id}/costos-sugeridos${toQs({ sociedad_id })}`),
+  nvAsociarCosto: (id: number, documento_id: number, monto: number) =>
+    postJson<{ ok: boolean }>(`/api/notas-venta/${id}/asociar-costo`, { documento_id, monto }),
+  async nvDesasociarCosto(id: number, docId: number) {
+    const r = await fetch(`/api/notas-venta/${id}/asociar-costo/${docId}`, { method: "DELETE" });
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.json();
   },

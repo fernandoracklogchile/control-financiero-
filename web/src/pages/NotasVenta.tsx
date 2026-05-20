@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha } from "../lib/formato";
 import { Icon } from "../components/Icon";
-import type { NotaVenta, NvFacturaLink, FacturaVentaSugerida, ResumenNv } from "../lib/types";
+import type { NotaVenta, NvFacturaLink, FacturaVentaSugerida, ResumenNv, NvCostoLink, CostoSugerido, EstadoResultadoNv } from "../lib/types";
 
 const ENTREGA_LABEL: Record<string, string> = {
   contra_materiales: "Contra entrega de materiales",
@@ -28,8 +28,9 @@ export function NotasVenta(): JSX.Element {
   }
   useEffect(recargar, [sociedadActiva]);
 
-  const totalVenta = notas.reduce((s, n) => s + n.venta_neta, 0);
-  const totalMargen = notas.reduce((s, n) => s + n.margen, 0);
+  const totalIngresos = notas.reduce((s, n) => s + (n.ingresos ?? 0), 0);
+  const totalEgresos = notas.reduce((s, n) => s + (n.egresos ?? 0), 0);
+  const totalResultado = totalIngresos - totalEgresos;
 
   return (
     <div className="p-6 space-y-5">
@@ -48,10 +49,11 @@ export function NotasVenta(): JSX.Element {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Resumen k="Venta neta total" v={formatoCLP(totalVenta)} />
-        <Resumen k="Margen total" v={formatoCLP(totalMargen)} tone={totalMargen >= 0 ? "ok" : "bad"} />
-        <Resumen k="Notas" v={String(notas.length)} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <Resumen k="Ingresos (facturado)" v={formatoCLP(totalIngresos)} />
+        <Resumen k="Egresos (costos)" v={formatoCLP(totalEgresos)} />
+        <Resumen k="Resultado" v={formatoCLP(totalResultado)} tone={totalResultado >= 0 ? "ok" : "bad"} />
+        <Resumen k="Proyectos" v={String(notas.length)} />
       </div>
 
       <div className="panel overflow-hidden">
@@ -60,28 +62,31 @@ export function NotasVenta(): JSX.Element {
           <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">N°</th>
-              <th className="px-4 py-3 text-left font-semibold">Cliente</th>
-              <th className="px-4 py-3 text-right font-semibold">Venta neta</th>
-              <th className="px-4 py-3 text-right font-semibold">Costo asignado</th>
-              <th className="px-4 py-3 text-right font-semibold">Margen</th>
+              <th className="px-4 py-3 text-left font-semibold">Cliente / Proyecto</th>
+              <th className="px-4 py-3 text-right font-semibold">Ingresos</th>
+              <th className="px-4 py-3 text-right font-semibold">Egresos</th>
+              <th className="px-4 py-3 text-right font-semibold">Resultado</th>
               <th className="px-4 py-3 text-right font-semibold">%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {notas.map((n) => (
+            {notas.map((n) => {
+              const res = n.resultado ?? 0;
+              return (
               <tr key={n.id} className="cursor-pointer hover:bg-brand-50/40" onClick={() => setDetalleId(n.id)}>
                 <td className="num px-4 py-2.5 font-semibold text-slate-700">{n.numero}</td>
                 <td className="px-4 py-2.5 text-slate-700">{n.cliente ?? "—"}</td>
-                <td className="num px-4 py-2.5 text-right text-slate-700">{formatoCLP(n.venta_neta)}</td>
-                <td className="num px-4 py-2.5 text-right text-slate-500">{formatoCLP(n.costo)}</td>
-                <td className={clsx("num px-4 py-2.5 text-right font-semibold", n.margen >= 0 ? "text-emerald-600" : "text-rose-600")}>
-                  {formatoCLP(n.margen)}
+                <td className="num px-4 py-2.5 text-right text-emerald-700">{formatoCLP(n.ingresos ?? 0)}</td>
+                <td className="num px-4 py-2.5 text-right text-rose-600">{formatoCLP(n.egresos ?? 0)}</td>
+                <td className={clsx("num px-4 py-2.5 text-right font-semibold", res >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                  {formatoCLP(res)}
                 </td>
-                <td className={clsx("num px-4 py-2.5 text-right", n.margen >= 0 ? "text-emerald-600" : "text-rose-600")}>
-                  {(n.margen_pct * 100).toFixed(1)}%
+                <td className={clsx("num px-4 py-2.5 text-right", res >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                  {((n.resultado_pct ?? 0) * 100).toFixed(1)}%
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {notas.length === 0 && !busy && (
               <tr>
                 <td colSpan={6} className="py-12 text-center text-sm text-slate-400">
@@ -112,51 +117,60 @@ export function NotasVenta(): JSX.Element {
 }
 
 function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void; onChange: () => void }): JSX.Element {
+  const { sociedadActiva } = useFiltros();
+  const sid = sociedadIdParaApi(sociedadActiva);
   const [nota, setNota] = useState<NotaVenta | null>(null);
   const [facturas, setFacturas] = useState<NvFacturaLink[]>([]);
-  const [resumen, setResumen] = useState<ResumenNv | null>(null);
+  const [costos, setCostos] = useState<NvCostoLink[]>([]);
+  const [er, setEr] = useState<EstadoResultadoNv | null>(null);
   const [ocs, setOcs] = useState<{ id: number; folio_oc: string; nombre_proveedor: string; monto: number }[]>([]);
   const [sug, setSug] = useState<FacturaVentaSugerida[]>([]);
+  const [costoSug, setCostoSug] = useState<CostoSugerido[]>([]);
 
   function cargar(): void {
-    api.notaVentaDetalle(id).then((r) => { setNota(r.nota); setFacturas(r.facturas); setResumen(r.resumen); setOcs(r.ocs); }).catch(console.error);
+    api.notaVentaDetalle(id).then((r) => { setNota(r.nota); setFacturas(r.facturas); setCostos(r.costos); setOcs(r.ocs); setEr(r.estado_resultado); }).catch(console.error);
     api.nvFacturasSugeridas(id).then((r) => setSug(r.sugerencias)).catch(console.error);
+    api.nvCostosSugeridos(id, sid).then((r) => setCostoSug(r.sugerencias)).catch(console.error);
   }
   useEffect(cargar, [id]);
 
   async function asociar(f: FacturaVentaSugerida): Promise<void> { await api.nvAsociarFactura(id, f.id, f.neto); cargar(); onChange(); }
   async function quitar(docId: number): Promise<void> { await api.nvDesasociarFactura(id, docId); cargar(); onChange(); }
+  async function asociarCosto(f: CostoSugerido): Promise<void> { await api.nvAsociarCosto(id, f.id, f.neto); cargar(); onChange(); }
+  async function quitarCosto(docId: number): Promise<void> { await api.nvDesasociarCosto(id, docId); cargar(); onChange(); }
 
   return (
     <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/30" onClick={onClose}>
       <div className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-elevated" onClick={(e) => e.stopPropagation()}>
-        {!nota || !resumen ? <div className="text-sm text-slate-400">Cargando…</div> : (
+        {!nota || !er ? <div className="text-sm text-slate-400">Cargando…</div> : (
           <>
             <div className="flex items-start justify-between">
               <div>
-                <p className="eyebrow">Nota de venta · centro de costo</p>
+                <p className="eyebrow">Nota de venta · proyecto / centro de costo</p>
                 <h3 className="text-xl font-extrabold text-slate-900">NV {nota.numero}</h3>
-                <p className="text-sm text-slate-500">{nota.cliente ?? ""}</p>
+                <p className="text-sm text-slate-500">{nota.cliente ?? ""} · {nota.tipo_entrega ? ENTREGA_LABEL[nota.tipo_entrega] ?? "" : ""}</p>
               </div>
               <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon name="close" size={18} /></button>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-              <Mini k="Emisión" v={formatoFecha(nota.fecha_emision)} />
-              <Mini k="Entrega" v={formatoFecha(nota.fecha_entrega)} />
-              <Mini k="Tipo entrega" v={nota.tipo_entrega ? ENTREGA_LABEL[nota.tipo_entrega] ?? nota.tipo_entrega : "—"} />
-            </div>
-            <div className="mt-2 grid grid-cols-4 gap-2 text-sm">
-              <Mini k="Venta neta" v={formatoCLP(resumen.neto)} />
-              <Mini k="Facturado" v={formatoCLP(resumen.facturado)} />
-              <Mini k="Por facturar" v={formatoCLP(resumen.por_facturar)} />
-              <Mini k="Cobrado" v={formatoCLP(resumen.cobrado)} />
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.round(resumen.cobertura * 100))}%` }} />
+            {/* Estado de resultado del proyecto */}
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4">
+              <div className="eyebrow mb-2">Estado de resultado del proyecto</div>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between"><span className="text-slate-600">Ingresos (facturas de venta)</span><span className="num font-semibold text-emerald-700">{formatoCLP(er.ingresos)}</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-500 pl-3">− Egresos OC</span><span className="num text-rose-600">{formatoCLP(er.egresos_oc)}</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-500 pl-3">− Egresos facturas (sin OC)</span><span className="num text-rose-600">{formatoCLP(er.egresos_facturas)}</span></div>
+                <div className="flex items-center justify-between text-[0.7rem] text-slate-400"><span className="pl-3">− Mano de obra</span><span>próximamente</span></div>
+                <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-2">
+                  <span className="font-bold text-slate-800">Resultado</span>
+                  <span className={clsx("num text-lg font-extrabold", er.resultado >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                    {formatoCLP(er.resultado)} <span className="text-xs font-semibold">({(er.margen_pct * 100).toFixed(1)}%)</span>
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <Seccion titulo="Facturas de venta asociadas">
+            <Seccion titulo="Ingresos · facturas de venta asociadas">
               {facturas.length === 0 ? <p className="text-sm text-slate-400">Ninguna factura asociada.</p> : (
                 <ul className="space-y-1.5">
                   {facturas.map((f) => (
@@ -167,31 +181,57 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
                   ))}
                 </ul>
               )}
+              {sug.length > 0 && (
+                <div className="mt-2 rounded-lg bg-slate-50 p-2">
+                  <div className="mb-1 text-[0.65rem] font-semibold uppercase text-slate-400">Sugerencias del cliente</div>
+                  <ul className="space-y-1">
+                    {sug.map((f) => (
+                      <li key={f.id} className="flex items-center justify-between px-1 text-sm">
+                        <span>Folio <span className="num font-semibold">{f.folio}</span> · {formatoCLP(f.total)}</span>
+                        <button type="button" onClick={() => void asociar(f)} className="text-xs font-semibold text-brand-600 hover:underline">Asociar</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </Seccion>
 
-            <Seccion titulo="Asociar factura de venta (sugerencias)">
-              {sug.length === 0 ? <p className="text-sm text-slate-400">Sin facturas candidatas del cliente.</p> : (
+            <Seccion titulo="Egresos · OC asignadas">
+              {ocs.length === 0 ? <p className="text-sm text-slate-400">Sin OC asignadas. Asígnalas desde Órdenes de compra → reparto.</p> : (
                 <ul className="space-y-1.5">
-                  {sug.map((f) => (
-                    <li key={f.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                      <span>Folio <span className="num font-semibold">{f.folio}</span> · {formatoFecha(f.fecha)} · {formatoCLP(f.total)}</span>
-                      <button type="button" onClick={() => void asociar(f)} className="text-xs font-semibold text-brand-600 hover:underline">Asociar</button>
+                  {ocs.map((o) => (
+                    <li key={o.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                      <span>OC <span className="num font-semibold">{o.folio_oc}</span> · {o.nombre_proveedor}</span>
+                      <span className="num text-rose-600">{formatoCLP(o.monto)}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </Seccion>
 
-            <Seccion titulo="Costos asignados (OC)">
-              {ocs.length === 0 ? <p className="text-sm text-slate-400">Sin OC asignadas a este centro de costo.</p> : (
+            <Seccion titulo="Egresos · facturas de compra (sin OC)">
+              {costos.length === 0 ? <p className="text-sm text-slate-400">Sin facturas de compra directas.</p> : (
                 <ul className="space-y-1.5">
-                  {ocs.map((o) => (
-                    <li key={o.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                      <span>OC <span className="num font-semibold">{o.folio_oc}</span> · {o.nombre_proveedor}</span>
-                      <span className="num text-slate-600">{formatoCLP(o.monto)}</span>
+                  {costos.map((c) => (
+                    <li key={c.link_id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                      <span>Folio <span className="num font-semibold">{c.folio}</span> · {c.nombre_contraparte} · {formatoCLP(c.monto)}</span>
+                      <button type="button" onClick={() => void quitarCosto(c.documento_id)} className="text-xs font-semibold text-rose-600 hover:underline">Quitar</button>
                     </li>
                   ))}
                 </ul>
+              )}
+              {costoSug.length > 0 && (
+                <div className="mt-2 rounded-lg bg-slate-50 p-2">
+                  <div className="mb-1 text-[0.65rem] font-semibold uppercase text-slate-400">Facturas de compra sin OC</div>
+                  <ul className="space-y-1 max-h-48 overflow-y-auto">
+                    {costoSug.map((f) => (
+                      <li key={f.id} className="flex items-center justify-between px-1 text-sm">
+                        <span>Folio <span className="num font-semibold">{f.folio}</span> · {f.nombre} · {formatoCLP(f.neto)}</span>
+                        <button type="button" onClick={() => void asociarCosto(f)} className="text-xs font-semibold text-brand-600 hover:underline">Asignar costo</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </Seccion>
           </>
