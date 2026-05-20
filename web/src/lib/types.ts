@@ -224,6 +224,18 @@ export interface Consolidado {
   mensual: { periodo: string; compras: number; ventas: number }[];
 }
 
+export interface ItemHistorial {
+  fuente: "carga" | "tarjeta" | "oc" | "nota_venta";
+  id: number;
+  tipo: string;
+  sociedad_alias: string;
+  periodo: string | null;
+  nombre: string;
+  cantidad: number;
+  fecha: string;
+  puede_descargar: boolean;
+}
+
 export interface CoberturaCargas {
   anio: number;
   mes_actual: number;

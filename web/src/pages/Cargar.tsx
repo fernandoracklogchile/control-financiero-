@@ -4,7 +4,9 @@ import { api, type ResultadoXml } from "../lib/api";
 import { formatoCLP, formatoFecha, formatoNumero } from "../lib/formato";
 import { Icon } from "../components/Icon";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
-import type { Carga, ResultadoCarga, CoberturaCargas } from "../lib/types";
+import type { ResultadoCarga, CoberturaCargas, ItemHistorial } from "../lib/types";
+
+const FUENTE_LABEL: Record<string, string> = { carga: "SII/Cartola", tarjeta: "Tarjeta", oc: "OC", nota_venta: "Nota venta" };
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
@@ -425,10 +427,10 @@ export function Cargar(): JSX.Element {
   const sociedadId = sociedadIdParaApi(sociedadActiva) ?? 1;
   const [ultimo, setUltimo] = useState<ResultadoCarga | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [historial, setHistorial] = useState<Carga[]>([]);
+  const [historial, setHistorial] = useState<ItemHistorial[]>([]);
 
   function refresh(): void {
-    api.cargas().then((r) => setHistorial(r.cargas)).catch(console.error);
+    api.historial().then((r) => setHistorial(r.items)).catch(console.error);
   }
   useEffect(() => {
     refresh();
@@ -518,11 +520,11 @@ export function Cargar(): JSX.Element {
       )}
 
       <div>
-        <h3 className="mb-3 mt-6 text-lg font-bold text-slate-800">Historial de cargas</h3>
+        <h3 className="mb-3 mt-6 text-lg font-bold text-slate-800">Historial de documentos cargados <span className="text-sm font-normal text-slate-400">({historial.length})</span></h3>
         {historial.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-200 py-10 text-slate-300">
             <Icon name="inbox" size={32} strokeWidth={1.5} />
-            <span className="text-sm text-slate-400">Sin cargas todavía.</span>
+            <span className="text-sm text-slate-400">Sin documentos cargados todavía.</span>
           </div>
         ) : (
           <div className="panel overflow-hidden">
@@ -531,40 +533,43 @@ export function Cargar(): JSX.Element {
                 <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3 text-left font-semibold">Fecha</th>
-                    <th className="px-4 py-3 text-left font-semibold">Sociedad</th>
                     <th className="px-4 py-3 text-left font-semibold">Tipo</th>
+                    <th className="px-4 py-3 text-left font-semibold">Sociedad</th>
                     <th className="px-4 py-3 text-left font-semibold">Período</th>
-                    <th className="px-4 py-3 text-left font-semibold">Archivo</th>
-                    <th className="px-4 py-3 text-right font-semibold">Nuevos</th>
-                    <th className="px-4 py-3 text-right font-semibold">Dupl</th>
-                    <th className="px-4 py-3 text-right font-semibold">Conc.</th>
+                    <th className="px-4 py-3 text-left font-semibold">Documento</th>
+                    <th className="px-4 py-3 text-right font-semibold">Registros</th>
                     <th className="px-4 py-3 text-right font-semibold"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {historial.map((c) => (
-                    <tr key={c.id} className="hover:bg-brand-50/40">
-                      <td className="num px-4 py-2.5 text-slate-600">{formatoFecha(c.fecha_carga.slice(0, 10))}</td>
-                      <td className="px-4 py-2.5 font-medium text-slate-800">{c.sociedad_alias}</td>
-                      <td className="px-4 py-2.5 capitalize text-slate-600">{c.tipo.replace("_", " · ")}</td>
-                      <td className="num px-4 py-2.5 text-slate-600">
-                        {c.periodo ?? (c.cartola_desde ? (c.cartola_desde === c.cartola_hasta ? c.cartola_desde : `${c.cartola_desde} → ${c.cartola_hasta}`) : "—")}
+                  {historial.map((it) => {
+                    const dl = api.descargaDocumentoUrl(it.fuente, it.id);
+                    return (
+                    <tr key={`${it.fuente}-${it.id}`} className="hover:bg-brand-50/40">
+                      <td className="num px-4 py-2.5 text-slate-600">{formatoFecha(it.fecha?.slice(0, 10))}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[0.6rem] font-bold uppercase text-brand-600">{FUENTE_LABEL[it.fuente]}</span>
+                          <span className="text-slate-600">{it.tipo}</span>
+                        </span>
                       </td>
-                      <td className="max-w-xs truncate px-4 py-2.5 text-xs text-slate-400">{c.archivo_nombre}</td>
-                      <td className="num px-4 py-2.5 text-right text-slate-800">{c.registros_nuevos}</td>
-                      <td className="num px-4 py-2.5 text-right text-slate-400">{c.registros_duplicados}</td>
-                      <td className="num px-4 py-2.5 text-right text-slate-800">{c.conciliados_auto}</td>
+                      <td className="px-4 py-2.5 font-medium text-slate-800">{it.sociedad_alias}</td>
+                      <td className="num px-4 py-2.5 text-slate-600">{it.periodo ?? "—"}</td>
+                      <td className="max-w-xs truncate px-4 py-2.5 text-xs text-slate-500">{it.nombre}</td>
+                      <td className="num px-4 py-2.5 text-right text-slate-700">{it.cantidad || "—"}</td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="flex items-center justify-end gap-3">
-                          <a href={api.archivoCargaUrl(c.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline" title="Descargar archivo original">
-                            <Icon name="upload" size={13} className="rotate-180" /> Descargar
-                          </a>
+                          {dl && it.puede_descargar && (
+                            <a href={dl} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline" title="Descargar archivo">
+                              <Icon name="upload" size={13} className="rotate-180" /> Descargar
+                            </a>
+                          )}
                           <button
                             type="button"
-                            title="Eliminar carga"
+                            title="Eliminar documento"
                             onClick={() => {
-                              if (window.confirm(`¿Eliminar la carga "${c.archivo_nombre}"? Se borrarán sus documentos/movimientos.`)) {
-                                api.borrarCarga(c.id).then(refresh).catch((e) => setError(String(e)));
+                              if (window.confirm(`¿Eliminar "${it.nombre}"? Se borrarán sus datos asociados.`)) {
+                                api.borrarDocumento(it.fuente, it.id).then(refresh).catch((e) => setError(String(e)));
                               }
                             }}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline"
@@ -574,7 +579,8 @@ export function Cargar(): JSX.Element {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

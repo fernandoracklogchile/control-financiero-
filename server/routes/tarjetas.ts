@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { getDb } from "../db/connection.js";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { getDb, getDbPath } from "../db/connection.js";
 import { sha256Hex } from "../lib/hash.js";
 import { clasificarArchivo } from "../lib/detectarArchivo.js";
 import { parseTarjeta } from "../lib/parserTarjeta.js";
@@ -36,7 +38,22 @@ export async function registerTarjetasRoutes(app: FastifyInstance): Promise<void
       sociedadId = best.id;
     }
     const res = insertarTarjeta(db, sociedadId, parsed, sha256Hex(buffer));
+    if (!res.duplicado && res.estado_id) {
+      try {
+        const dir = resolve(dirname(getDbPath()), "uploads");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(resolve(dir, `tarjeta-${res.estado_id}.pdf`), buffer);
+      } catch { /* no bloquear */ }
+    }
     return reply.send({ ...res, n_tarjeta: parsed.n_tarjeta, total: parsed.total_facturado, sociedad_id: sociedadId });
+  });
+
+  app.get("/api/tarjetas/:id/pdf", async (req, reply) => {
+    const id = z.coerce.number().int().parse((req.params as { id: string }).id);
+    const path = resolve(dirname(getDbPath()), "uploads", `tarjeta-${id}.pdf`);
+    if (!existsSync(path)) return reply.status(404).send({ ok: false, error: "PDF no disponible (re-súbelo para habilitar la descarga)." });
+    reply.header("Content-Disposition", `attachment; filename="estado-tarjeta-${id}.pdf"`);
+    return reply.type("application/pdf").send(readFileSync(path));
   });
 
   app.get("/api/tarjetas", async (req) => {

@@ -183,6 +183,19 @@ export const api = {
     if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return r.json();
   },
+  historial: (sociedad_id?: number) => getJson<{ items: import("./types").ItemHistorial[] }>(`/api/historial${toQs({ sociedad_id })}`),
+  async borrarDocumento(fuente: string, id: number) {
+    const map: Record<string, string> = { carga: `/api/cargas/${id}`, tarjeta: `/api/tarjetas/${id}`, oc: `/api/oc/${id}`, nota_venta: `/api/notas-venta/${id}` };
+    const r = await fetch(map[fuente]!, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  descargaDocumentoUrl(fuente: string, id: number): string | null {
+    if (fuente === "carga") return `/api/cargas/${id}/archivo`;
+    if (fuente === "tarjeta") return `/api/tarjetas/${id}/pdf`;
+    if (fuente === "oc") return `/api/oc/${id}/pdf`;
+    return null;
+  },
   // Tarjetas de crédito
   tarjetas: (sociedad_id?: number) => getJson<{ estados: import("./types").TarjetaEstado[] }>(`/api/tarjetas${toQs({ sociedad_id })}`),
   tarjetaDetalle: (id: number) => getJson<{ estado: import("./types").TarjetaEstado; movimientos: import("./types").TarjetaMovimiento[] }>(`/api/tarjetas/${id}`),
