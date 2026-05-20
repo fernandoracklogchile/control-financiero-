@@ -101,7 +101,7 @@ export function saldoRendicion(db: Database, sociedadId?: number): SaldoRendicio
   return db.prepare(
     `SELECT rendicion_empleado AS empleado, COALESCE(SUM(total),0) AS monto, COUNT(*) AS facturas
        FROM documentos
-      WHERE medio_pago='rendicion' AND rendicion_reembolsada=0 AND rendicion_empleado IS NOT NULL ${where}
+      WHERE estado_pago='pagado' AND medio_pago='rendicion' AND rendicion_reembolsada=0 AND rendicion_empleado IS NOT NULL ${where}
       GROUP BY rendicion_empleado
       ORDER BY monto DESC`
   ).all(...args) as SaldoRendicion[];
@@ -118,7 +118,7 @@ export function comprasPersonales(db: Database, sociedadId?: number): CompraPers
             COALESCE(SUM(neto),0) AS neto, COALESCE(SUM(iva),0) AS iva, COALESCE(SUM(total),0) AS total,
             COUNT(*) AS facturas
        FROM documentos
-      WHERE compra_personal=1 ${where}
+      WHERE compra_personal=1 AND estado_pago='pagado' ${where}
       GROUP BY compra_personal_persona
       ORDER BY total DESC`
   ).all(...args) as CompraPersonal[];

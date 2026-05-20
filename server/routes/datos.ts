@@ -202,7 +202,13 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
            SET estado_pago = 'pendiente',
                fecha_pago = NULL,
                movimiento_banco_id = NULL,
-               conciliado_score = NULL
+               conciliado_score = NULL,
+               medio_pago = NULL,
+               rendicion_empleado = NULL,
+               rendicion_reembolsada = 0,
+               compra_personal = 0,
+               compra_personal_persona = NULL,
+               comprobante_path = NULL
          WHERE id = ?`
       ).run(id);
     })();

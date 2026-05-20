@@ -98,4 +98,15 @@ describe("facturas: reportes", () => {
     expect(r?.total).toBe(119000);
     expect(r?.neto).toBe(100000);
   });
+
+  it("una factura revertida a pendiente NO aparece en los reportes", () => {
+    const db = mkDb();
+    const id = pagada(db, 119000, { compra_personal: true, compra_personal_persona: "Jefe", medio_pago: "rendicion", rendicion_empleado: "Ana" });
+    expect(comprasPersonales(db).length).toBe(1);
+    expect(saldoRendicion(db).length).toBe(1);
+    // revertir = volver a pendiente
+    db.prepare("UPDATE documentos SET estado_pago='pendiente' WHERE id=?").run(id);
+    expect(comprasPersonales(db)).toEqual([]);
+    expect(saldoRendicion(db)).toEqual([]);
+  });
 });
