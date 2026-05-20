@@ -184,6 +184,18 @@ export const api = {
     return r.json();
   },
   historial: (sociedad_id?: number) => getJson<{ items: import("./types").ItemHistorial[] }>(`/api/historial${toQs({ sociedad_id })}`),
+  // Tesorería (conciliación bancaria)
+  tesoreriaDashboard: (sociedad_id?: number) => getJson<import("./types").DashboardTesoreria>(`/api/tesoreria/dashboard${toQs({ sociedad_id })}`),
+  tesoreriaFacturasPendientes: (f: { sociedad_id?: number; tipo_libro?: "compras" | "ventas" } = {}) =>
+    getJson<{ facturas: import("./types").FacturaPendiente[] }>(`/api/tesoreria/facturas-pendientes${toQs(f)}`),
+  tesoreriaSinConciliar: (sociedad_id?: number) =>
+    getJson<{ movimientos: import("./types").MovSinConciliar[] }>(`/api/tesoreria/sin-conciliar${toQs({ sociedad_id })}`),
+  tesoreriaSugerencias: (documentoId: number) =>
+    getJson<{ sugerencias: import("./types").MovSugerido[] }>(`/api/tesoreria/sugerencias/${documentoId}`),
+  tesoreriaConciliar: (documento_id: number, movimiento_ids: number[]) =>
+    postJson<{ ok: boolean; conciliado: boolean }>(`/api/tesoreria/conciliar`, { documento_id, movimiento_ids }),
+  tesoreriaDesconciliar: (documento_id: number) => postJson<{ ok: boolean }>(`/api/tesoreria/desconciliar`, { documento_id }),
+  tesoreriaAuto: (sociedad_id?: number) => postJson<{ ok: boolean; conciliados: number }>(`/api/tesoreria/auto`, { sociedad_id }),
   async borrarDocumento(fuente: string, id: number) {
     const map: Record<string, string> = { carga: `/api/cargas/${id}`, tarjeta: `/api/tarjetas/${id}`, oc: `/api/oc/${id}`, nota_venta: `/api/notas-venta/${id}` };
     const r = await fetch(map[fuente]!, { method: "DELETE" });

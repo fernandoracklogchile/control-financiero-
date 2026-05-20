@@ -15,6 +15,7 @@ import { DashboardIngresos, FlujoProyectado } from "./pages/DashboardIngresos";
 import { Consolidado } from "./pages/Consolidado";
 import { Productos } from "./pages/Productos";
 import { TarjetasCredito } from "./pages/TarjetasCredito";
+import { Tesoreria } from "./pages/Tesoreria";
 import { api } from "./lib/api";
 import type { Sociedad } from "./lib/types";
 
@@ -28,6 +29,7 @@ export function App(): JSX.Element {
 
   let content: JSX.Element;
   if (pagina === "consolidado") content = <Consolidado />;
+  else if (pagina === "tesoreria") content = <Tesoreria />;
   else if (pagina === "productos") content = <Productos />;
   else if (pagina === "dashboard-compras") content = <DashboardCompras />;
   else if (pagina === "dashboard") content = <Saldos />;

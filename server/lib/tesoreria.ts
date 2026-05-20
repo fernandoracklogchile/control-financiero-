@@ -1,0 +1,135 @@
+import type { Database } from "better-sqlite3";
+
+const TOLERANCIA = 0.01; // ±1% para "aproximado"
+
+function diasEntre(a: string, b: string): number {
+  const da = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+  const dbb = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+  return Math.round((dbb - da) / 86_400_000);
+}
+
+interface DocRow { id: number; sociedad_id: number; tipo_libro: "compras" | "ventas"; fecha: string; total: number; }
+interface MovRow { id: number; fecha: string; cargo: number; abono: number; descripcion: string; }
+
+/** Monto relevante de un movimiento según el tipo de libro (compra=cargo, venta=abono). */
+function montoMov(m: { cargo: number; abono: number }, tipo: "compras" | "ventas"): number {
+  return tipo === "compras" ? m.cargo : m.abono;
+}
+
+/** Vincula una factura con uno o más movimientos. Marca pagada si la suma cubre el total (±1%). */
+export function conciliarManual(db: Database, documentoId: number, movimientoIds: number[]): { ok: boolean; conciliado: boolean } {
+  const doc = db.prepare("SELECT id, tipo_libro, total, fecha FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
+  if (!doc || movimientoIds.length === 0) return { ok: false, conciliado: false };
+  const insLink = db.prepare(
+    "INSERT OR IGNORE INTO conciliaciones (documento_id, movimiento_banco_id, monto, auto) VALUES (?,?,?,0)"
+  );
+  const tx = db.transaction(() => {
+    for (const mid of movimientoIds) {
+      const m = db.prepare("SELECT cargo, abono FROM movimientos_banco WHERE id=?").get(mid) as { cargo: number; abono: number } | undefined;
+      if (!m) continue;
+      insLink.run(documentoId, mid, montoMov(m, doc.tipo_libro));
+      db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(documentoId, mid);
+    }
+    const suma = (db.prepare("SELECT COALESCE(SUM(monto),0) s FROM conciliaciones WHERE documento_id=?").get(documentoId) as { s: number }).s;
+    const conciliado = suma >= doc.total * (1 - TOLERANCIA);
+    if (conciliado) {
+      const fechaPago = (db.prepare(
+        "SELECT MAX(m.fecha) f FROM conciliaciones c JOIN movimientos_banco m ON m.id=c.movimiento_banco_id WHERE c.documento_id=?"
+      ).get(documentoId) as { f: string }).f;
+      const primerMov = (db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=? ORDER BY id LIMIT 1").get(documentoId) as { mid: number }).mid;
+      db.prepare("UPDATE documentos SET estado_pago='pagado', fecha_pago=?, movimiento_banco_id=?, conciliado_score=1 WHERE id=?")
+        .run(fechaPago, primerMov, documentoId);
+    }
+    return conciliado;
+  });
+  const conciliado = tx();
+  return { ok: true, conciliado };
+}
+
+/** Quita la conciliación de una factura (la vuelve a pendiente y libera sus movimientos). */
+export function desconciliar(db: Database, documentoId: number): void {
+  db.transaction(() => {
+    const movs = db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=?").all(documentoId) as { mid: number }[];
+    for (const m of movs) db.prepare("UPDATE movimientos_banco SET documento_id=NULL, conciliado_score=NULL WHERE id=?").run(m.mid);
+    db.prepare("DELETE FROM conciliaciones WHERE documento_id=?").run(documentoId);
+    db.prepare("UPDATE documentos SET estado_pago='pendiente', fecha_pago=NULL, movimiento_banco_id=NULL, conciliado_score=NULL WHERE id=?").run(documentoId);
+  })();
+}
+
+/**
+ * Auto-concilia los calces exactos: factura pendiente con un único movimiento libre del mismo
+ * monto exacto (y fecha posterior dentro de ventana). Solo cuando es inequívoco.
+ */
+export function autoConciliar(db: Database, sociedadId?: number, ventanaDias = 120): number {
+  const w = sociedadId ? "AND d.sociedad_id=?" : "";
+  const a = sociedadId ? [sociedadId] : [];
+  const docs = db.prepare(
+    `SELECT d.id, d.sociedad_id, d.tipo_libro, d.fecha, d.total FROM documentos d
+      WHERE d.estado_pago='pendiente' AND d.tipo_doc_codigo=33 AND d.total>0 AND d.movimiento_banco_id IS NULL ${w}
+      ORDER BY d.fecha`
+  ).all(...a) as DocRow[];
+  let n = 0;
+  for (const d of docs) {
+    const col = d.tipo_libro === "compras" ? "cargo" : "abono";
+    const cand = db.prepare(
+      `SELECT id, fecha, cargo, abono FROM movimientos_banco
+        WHERE sociedad_id=? AND documento_id IS NULL AND ${col}=? AND fecha>=? AND fecha<=date(?, '+'||?||' day')`
+    ).all(d.sociedad_id, d.total, d.fecha, d.fecha, ventanaDias) as MovRow[];
+    if (cand.length === 0) continue;
+    cand.sort((x, y) => Math.abs(diasEntre(d.fecha, x.fecha)) - Math.abs(diasEntre(d.fecha, y.fecha)));
+    const elegido = cand[0]!;
+    // si hay empate en cercanía de fecha entre dos candidatos del mismo monto → ambiguo, no auto.
+    if (cand.length > 1 && Math.abs(diasEntre(d.fecha, elegido.fecha)) === Math.abs(diasEntre(d.fecha, cand[1]!.fecha))) {
+      continue;
+    }
+    db.transaction(() => {
+      db.prepare("INSERT OR IGNORE INTO conciliaciones (documento_id, movimiento_banco_id, monto, auto) VALUES (?,?,?,1)")
+        .run(d.id, elegido.id, d.total);
+      db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(d.id, elegido.id);
+      db.prepare("UPDATE documentos SET estado_pago='pagado', fecha_pago=?, movimiento_banco_id=?, conciliado_score=1 WHERE id=?")
+        .run(elegido.fecha, elegido.id, d.id);
+    })();
+    n++;
+  }
+  return n;
+}
+
+export interface DashboardTesoreria {
+  conciliado_cantidad: number; conciliado_monto: number;
+  no_conciliado_cantidad: number; no_conciliado_monto: number;
+  facturas_pendientes: number; facturas_pendientes_monto: number;
+}
+
+export function dashboardTesoreria(db: Database, sociedadId?: number): DashboardTesoreria {
+  const sm = sociedadId ? "AND sociedad_id=?" : "";
+  const a = sociedadId ? [sociedadId] : [];
+  const g = (sql: string): { c: number; m: number } => db.prepare(sql).get(...a) as { c: number; m: number };
+  const concil = g(`SELECT COUNT(*) c, COALESCE(SUM(cargo+abono),0) m FROM movimientos_banco WHERE documento_id IS NOT NULL ${sm}`);
+  const noConcil = g(`SELECT COUNT(*) c, COALESCE(SUM(cargo+abono),0) m FROM movimientos_banco WHERE documento_id IS NULL ${sm}`);
+  const pend = g(`SELECT COUNT(*) c, COALESCE(SUM(total),0) m FROM documentos WHERE estado_pago='pendiente' AND tipo_doc_codigo=33 ${sm}`);
+  return {
+    conciliado_cantidad: concil.c, conciliado_monto: concil.m,
+    no_conciliado_cantidad: noConcil.c, no_conciliado_monto: noConcil.m,
+    facturas_pendientes: pend.c, facturas_pendientes_monto: pend.m,
+  };
+}
+
+export interface MovSugerido { id: number; fecha: string; descripcion: string; monto: number; dias: number; exacto: boolean; }
+
+/** Movimientos candidatos para una factura, ordenados por calce (monto exacto y cercanía de fecha). */
+export function sugerenciasMovimientos(db: Database, documentoId: number, ventanaDias = 180): MovSugerido[] {
+  const d = db.prepare("SELECT sociedad_id, tipo_libro, fecha, total FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
+  if (!d) return [];
+  const col = d.tipo_libro === "compras" ? "cargo" : "abono";
+  const min = Math.floor(d.total * (1 - TOLERANCIA)), max = Math.ceil(d.total * (1 + TOLERANCIA));
+  const rows = db.prepare(
+    `SELECT id, fecha, descripcion, ${col} AS monto FROM movimientos_banco
+      WHERE sociedad_id=? AND documento_id IS NULL AND ${col}>0
+        AND ${col} BETWEEN ? AND ?
+        AND fecha BETWEEN date(?, '-'||?||' day') AND date(?, '+'||?||' day')
+      ORDER BY fecha`
+  ).all(d.sociedad_id, min, max, d.fecha, ventanaDias, d.fecha, ventanaDias) as { id: number; fecha: string; descripcion: string; monto: number }[];
+  return rows
+    .map((r) => ({ ...r, dias: diasEntre(d.fecha, r.fecha), exacto: r.monto === d.total }))
+    .sort((x, y) => (Number(y.exacto) - Number(x.exacto)) || (Math.abs(x.dias) - Math.abs(y.dias)));
+}

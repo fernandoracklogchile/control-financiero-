@@ -259,6 +259,15 @@ export interface CoberturaTarjetas {
   faltantes: { alias: string; n_tarjeta: string; mes: number; mes_label: string }[];
 }
 
+export interface DashboardTesoreria {
+  conciliado_cantidad: number; conciliado_monto: number;
+  no_conciliado_cantidad: number; no_conciliado_monto: number;
+  facturas_pendientes: number; facturas_pendientes_monto: number;
+}
+export interface FacturaPendiente { id: number; tipo_libro: "compras" | "ventas"; folio: number; fecha: string; total: number; nombre_contraparte: string; sociedad_alias: string; }
+export interface MovSinConciliar { id: number; fecha: string; descripcion: string; cargo: number; abono: number; sociedad_alias: string; }
+export interface MovSugerido { id: number; fecha: string; descripcion: string; monto: number; dias: number; exacto: boolean; }
+
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {
   producto_id: number; nombre: string; nv_completadas: number;

@@ -20,6 +20,7 @@ import { registerProductosRoutes } from "./routes/productos.js";
 import { registerCoberturaRoutes } from "./routes/cobertura.js";
 import { registerTarjetasRoutes } from "./routes/tarjetas.js";
 import { registerHistorialRoutes } from "./routes/historial.js";
+import { registerTesoreriaRoutes } from "./routes/tesoreria.js";
 
 const PORT = Number(process.env.PORT ?? 3838);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -77,6 +78,7 @@ await registerProductosRoutes(app);
 await registerCoberturaRoutes(app);
 await registerTarjetasRoutes(app);
 await registerHistorialRoutes(app);
+await registerTesoreriaRoutes(app);
 
 // Descargar el archivo original de una carga (data/uploads/<id> o, si no, desde el cwd por nombre).
 app.get("/api/cargas/:id/archivo", async (req, reply) => {

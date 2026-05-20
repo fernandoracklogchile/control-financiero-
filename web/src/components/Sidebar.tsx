@@ -4,6 +4,7 @@ import { Icon, type IconName } from "./Icon";
 
 export type PaginaId =
   | "consolidado"
+  | "tesoreria"
   | "productos"
   | "dashboard-compras"
   | "pagar"
@@ -44,6 +45,7 @@ const ingresos: NavItem[] = [
   { id: "flujo-proyectado", label: "Flujo proyectado", icon: "calendar", hint: "Próximamente" },
 ];
 const otros: NavItem[] = [
+  { id: "tesoreria", label: "Tesorería", icon: "scale", hint: "Conciliación bancaria" },
   { id: "productos", label: "Productos", icon: "clipboard", hint: "Configuración y proyección" },
   { id: "cargar", label: "Cargar archivos", icon: "upload", hint: "SII, cartola, OC, NV" },
 ];

@@ -260,6 +260,21 @@ CREATE TABLE IF NOT EXISTS nv_producto (
   UNIQUE(nota_venta_id, producto_id)
 );
 
+-- Tesorería: conciliación factura ↔ movimientos bancarios (1 factura puede tener N movimientos).
+CREATE TABLE IF NOT EXISTS conciliaciones (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  documento_id        INTEGER NOT NULL,
+  movimiento_banco_id INTEGER NOT NULL,
+  monto               INTEGER NOT NULL,
+  auto                INTEGER NOT NULL DEFAULT 0,
+  created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
+  FOREIGN KEY(movimiento_banco_id) REFERENCES movimientos_banco(id) ON DELETE CASCADE,
+  UNIQUE(documento_id, movimiento_banco_id)
+);
+CREATE INDEX IF NOT EXISTS idx_concil_doc ON conciliaciones(documento_id);
+CREATE INDEX IF NOT EXISTS idx_concil_mov ON conciliaciones(movimiento_banco_id);
+
 -- Costo directo: factura de compra (sin OC) imputada a una nota de venta (estado de resultado).
 CREATE TABLE IF NOT EXISTS nv_costo (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
