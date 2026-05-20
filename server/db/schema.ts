@@ -113,6 +113,8 @@ CREATE TABLE IF NOT EXISTS notas_venta (
   cliente       TEXT,
   rut_cliente   TEXT,
   fecha_emision DATE,
+  fecha_entrega DATE,
+  tipo_entrega  TEXT,
   forma_pago    TEXT,
   ppto          TEXT,
   neto          INTEGER NOT NULL DEFAULT 0,
@@ -240,4 +242,21 @@ CREATE TABLE IF NOT EXISTS nv_factura (
 );
 CREATE INDEX IF NOT EXISTS idx_nvfactura_nv ON nv_factura(nota_venta_id);
 CREATE INDEX IF NOT EXISTS idx_nvfactura_doc ON nv_factura(documento_id);
+
+-- Productos (configuración) + tag de productos por nota de venta (para proyección de cobro).
+CREATE TABLE IF NOT EXISTS productos (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre     TEXT NOT NULL,
+  categoria  TEXT,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(nombre)
+);
+CREATE TABLE IF NOT EXISTS nv_producto (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  nota_venta_id INTEGER NOT NULL,
+  producto_id   INTEGER NOT NULL,
+  FOREIGN KEY(nota_venta_id) REFERENCES notas_venta(id) ON DELETE CASCADE,
+  FOREIGN KEY(producto_id) REFERENCES productos(id) ON DELETE CASCADE,
+  UNIQUE(nota_venta_id, producto_id)
+);
 `;
