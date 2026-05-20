@@ -14,7 +14,7 @@ export interface NvPdfParsed {
 
 export async function extraerTextoPdf(buffer: Buffer): Promise<string> {
   const data = new Uint8Array(buffer);
-  const doc = await getDocument({ data, useSystemFonts: true, isEvalSupported: false }).promise;
+  const doc = await getDocument({ data, useSystemFonts: true }).promise;
   let texto = "";
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);

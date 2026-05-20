@@ -48,8 +48,10 @@ function str(v: unknown): string {
 
 export async function parseOcExcel(buffer: Buffer): Promise<OcParsed[]> {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await wb.xlsx.load(buffer as any);
   const ws = wb.worksheets[0];
+  if (!ws) return [];
 
   // Fila 1 = encabezados. Mapear nombre→índice (1-based en exceljs).
   const headerRow = ws.getRow(1);
@@ -60,7 +62,7 @@ export async function parseOcExcel(buffer: Buffer): Promise<OcParsed[]> {
   });
   const idx = (frag: string): number => {
     const key = Object.keys(col).find((k) => k.includes(frag));
-    return key ? col[key] : -1;
+    return key !== undefined ? (col[key] ?? -1) : -1;
   };
   const cOc = idx("nro oc");
   const cRut = idx("rut proveedor");
