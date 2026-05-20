@@ -197,6 +197,8 @@ export const api = {
   tesoreriaDesconciliar: (documento_id: number) => postJson<{ ok: boolean }>(`/api/tesoreria/desconciliar`, { documento_id }),
   tesoreriaAuto: (sociedad_id?: number) => postJson<{ ok: boolean; conciliados: number }>(`/api/tesoreria/auto`, { sociedad_id }),
   tesoreriaCartolas: (sociedad_id?: number) => getJson<{ cartolas: import("./types").CartolaMensual[] }>(`/api/tesoreria/cartolas${toQs({ sociedad_id })}`),
+  tesoreriaMovimientos: (sociedad_id: number, mes: string) =>
+    getJson<{ movimientos: import("./types").MovimientoDetalle[] }>(`/api/tesoreria/movimientos${toQs({ sociedad_id, mes })}`),
   async borrarDocumento(fuente: string, id: number) {
     const map: Record<string, string> = { carga: `/api/cargas/${id}`, tarjeta: `/api/tarjetas/${id}`, oc: `/api/oc/${id}`, nota_venta: `/api/notas-venta/${id}` };
     const r = await fetch(map[fuente]!, { method: "DELETE" });

@@ -271,6 +271,10 @@ export interface CartolaMensual {
   sociedad_id: number; alias: string; mes: string; movimientos: number;
   cargos: number; abonos: number; conciliados: number; no_conciliados: number; monto_conciliado: number;
 }
+export interface MovimientoDetalle {
+  id: number; fecha: string; descripcion: string; cargo: number; abono: number; saldo_despues: number;
+  documento_id: number | null; doc_folio: number | null; doc_nombre: string | null; doc_total: number | null; doc_tipo: string | null;
+}
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {

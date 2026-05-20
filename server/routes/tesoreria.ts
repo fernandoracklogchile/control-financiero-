@@ -41,6 +41,18 @@ export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<voi
     return { cartolas: cartolasMensuales(getDb(), f.sociedad_id) };
   });
 
+  app.get("/api/tesoreria/movimientos", async (req) => {
+    const f = z.object({ sociedad_id: z.coerce.number().int(), mes: z.string().regex(/^\d{4}-\d{2}$/) }).parse(req.query);
+    const movimientos = getDb().prepare(
+      `SELECT m.id, m.fecha, m.descripcion, m.cargo, m.abono, m.saldo_despues, m.documento_id,
+              d.folio AS doc_folio, d.nombre_contraparte AS doc_nombre, d.total AS doc_total, d.tipo_libro AS doc_tipo
+         FROM movimientos_banco m LEFT JOIN documentos d ON d.id = m.documento_id
+        WHERE m.sociedad_id = ? AND strftime('%Y-%m', m.fecha) = ?
+        ORDER BY m.fecha, m.id`
+    ).all(f.sociedad_id, f.mes);
+    return { movimientos };
+  });
+
   app.get("/api/tesoreria/sugerencias/:id", async (req) => {
     const id = z.coerce.number().int().parse((req.params as { id: string }).id);
     return { sugerencias: sugerenciasMovimientos(getDb(), id) };

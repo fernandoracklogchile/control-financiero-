@@ -5,7 +5,7 @@ import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha, formatoNumero } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon } from "../components/Icon";
-import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido, CartolaMensual } from "../lib/types";
+import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido, CartolaMensual, MovimientoDetalle } from "../lib/types";
 
 const MESES_T = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const fmtMes = (p: string): string => `${MESES_T[Number(p.slice(5, 7))]} ${p.slice(0, 4)}`;
@@ -18,6 +18,7 @@ export function Tesoreria(): JSX.Element {
   const [facturas, setFacturas] = useState<FacturaPendiente[]>([]);
   const [sinConc, setSinConc] = useState<MovSinConciliar[]>([]);
   const [cartolas, setCartolas] = useState<CartolaMensual[]>([]);
+  const [verCartola, setVerCartola] = useState<CartolaMensual | null>(null);
   const [tipo, setTipo] = useState<"compras" | "ventas">("compras");
   const [sel, setSel] = useState<FacturaPendiente | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,7 +150,7 @@ export function Tesoreria(): JSX.Element {
               {cartolas.map((c) => {
                 const pct = c.movimientos > 0 ? Math.round((c.conciliados / c.movimientos) * 100) : 0;
                 return (
-                  <tr key={`${c.sociedad_id}-${c.mes}`} className="hover:bg-brand-50/40">
+                  <tr key={`${c.sociedad_id}-${c.mes}`} onClick={() => setVerCartola(c)} className="cursor-pointer hover:bg-brand-50/40">
                     <td className="px-4 py-2.5 font-medium text-slate-800">{c.alias}</td>
                     <td className="px-4 py-2.5 text-slate-600">{c.mes ? fmtMes(c.mes) : "Sin fecha"}</td>
                     <td className="num px-4 py-2.5 text-right text-slate-700">{formatoNumero(c.movimientos)}</td>
@@ -171,6 +172,64 @@ export function Tesoreria(): JSX.Element {
           </table>
         </div>
       )}
+
+      {verCartola && <DetalleCartola cartola={verCartola} onClose={() => setVerCartola(null)} />}
+    </div>
+  );
+}
+
+function DetalleCartola({ cartola, onClose }: { cartola: CartolaMensual; onClose: () => void }): JSX.Element {
+  const [movs, setMovs] = useState<MovimientoDetalle[]>([]);
+  useEffect(() => {
+    api.tesoreriaMovimientos(cartola.sociedad_id, cartola.mes).then((r) => setMovs(r.movimientos)).catch(console.error);
+  }, [cartola.sociedad_id, cartola.mes]);
+  const fmtMesT = (p: string): string => `${MESES_T[Number(p.slice(5, 7))]} ${p.slice(0, 4)}`;
+
+  return (
+    <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/30" onClick={onClose}>
+      <div className="h-full w-full max-w-3xl overflow-y-auto bg-white p-6 shadow-elevated" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="eyebrow">Cartola · {cartola.alias}</p>
+            <h3 className="text-xl font-extrabold text-slate-900">{fmtMesT(cartola.mes)}</h3>
+            <p className="text-sm text-slate-500">{cartola.movimientos} movimientos · {cartola.conciliados} conciliados · {cartola.no_conciliados} pendientes</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon name="close" size={18} /></button>
+        </div>
+        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-3 py-2 text-left font-semibold">Fecha</th>
+                <th className="px-3 py-2 text-left font-semibold">Descripción</th>
+                <th className="px-3 py-2 text-right font-semibold">Cargo</th>
+                <th className="px-3 py-2 text-right font-semibold">Abono</th>
+                <th className="px-3 py-2 text-right font-semibold">Saldo</th>
+                <th className="px-3 py-2 text-left font-semibold">Conciliación</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {movs.map((m) => (
+                <tr key={m.id} className="hover:bg-brand-50/30">
+                  <td className="num px-3 py-1.5 text-slate-600">{formatoFecha(m.fecha)}</td>
+                  <td className="px-3 py-1.5 text-slate-700">{m.descripcion}</td>
+                  <td className="num px-3 py-1.5 text-right text-rose-600">{m.cargo ? formatoCLP(m.cargo) : ""}</td>
+                  <td className="num px-3 py-1.5 text-right text-emerald-600">{m.abono ? formatoCLP(m.abono) : ""}</td>
+                  <td className="num px-3 py-1.5 text-right text-slate-400">{formatoCLP(m.saldo_despues)}</td>
+                  <td className="px-3 py-1.5">
+                    {m.documento_id ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                        <Icon name="check" size={12} /> Folio {m.doc_folio} · {m.doc_nombre}
+                      </span>
+                    ) : <span className="text-xs text-slate-400">— sin conciliar</span>}
+                  </td>
+                </tr>
+              ))}
+              {movs.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-sm text-slate-400">Sin movimientos.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

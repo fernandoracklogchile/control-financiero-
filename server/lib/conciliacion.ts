@@ -113,6 +113,11 @@ export function conciliarSociedad(
       WHERE id = ?`
   );
 
+  // Registra también el vínculo en la tabla puente (consistencia con Tesorería).
+  const linkPuente = db.prepare(
+    `INSERT OR IGNORE INTO conciliaciones (documento_id, movimiento_banco_id, monto, auto) VALUES (?,?,?,1)`
+  );
+
   let conciliadosAuto = 0;
   let candidatosMultiples = 0;
   let sinCandidatos = 0;
@@ -164,6 +169,7 @@ export function conciliarSociedad(
 
       linkDoc.run(elegido.fecha, elegido.id, score, doc.id);
       linkMov.run(doc.id, score, elegido.id);
+      linkPuente.run(doc.id, elegido.id, doc.total);
       conciliadosAuto++;
     }
 
