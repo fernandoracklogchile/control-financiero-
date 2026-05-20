@@ -10,6 +10,7 @@ import { OrdenesCompra } from "./pages/OrdenesCompra";
 import { NotasVenta } from "./pages/NotasVenta";
 import { DashboardCompras } from "./pages/DashboardCompras";
 import { Egresos } from "./pages/Egresos";
+import { Salidas } from "./pages/Salidas";
 import { api } from "./lib/api";
 import type { Sociedad } from "./lib/types";
 
@@ -31,6 +32,7 @@ export function App(): JSX.Element {
   else if (pagina === "ordenes") content = <OrdenesCompra />;
   else if (pagina === "notas-venta") content = <NotasVenta />;
   else if (pagina === "egresos") content = <Egresos />;
+  else if (pagina === "salidas") content = <Salidas />;
   else content = <Documentos tipo="compras" />;
 
   return (

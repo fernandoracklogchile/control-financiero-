@@ -15,6 +15,10 @@ import type {
   CompraPersonal,
   OcSugerida,
   MedioPago,
+  Salida,
+  SalidaCuota,
+  FlujoMes,
+  TipoSalida,
 } from "./types";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -165,6 +169,31 @@ export const api = {
     getJson<{ rendicion: SaldoRendicion[] }>(`/api/egresos/rendicion${toQs({ sociedad_id })}`),
   egresosPersonales: (sociedad_id?: number) =>
     getJson<{ personales: CompraPersonal[] }>(`/api/egresos/personales${toQs({ sociedad_id })}`),
+
+  // ---- Salidas (pagos sin factura) ----
+  salidas: (f: { sociedad_id?: number; tipo?: TipoSalida } = {}) =>
+    getJson<{ salidas: Salida[] }>(`/api/salidas${toQs(f)}`),
+  salidaDetalle: (id: number) =>
+    getJson<{ salida: Salida; cuotas: SalidaCuota[]; resumen: Salida["resumen"] }>(`/api/salidas/${id}`),
+  crearSalida: (sociedad_id: number, body: Record<string, unknown>) =>
+    postJson<{ ok: boolean; id: number }>(`/api/salidas?sociedad_id=${sociedad_id}`, body),
+  async borrarSalida(id: number) {
+    const r = await fetch(`/api/salidas/${id}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  agregarCuota: (salidaId: number, body: { periodo?: string; descripcion?: string; monto: number; fecha_vencimiento?: string }) =>
+    postJson<{ ok: boolean }>(`/api/salidas/${salidaId}/cuotas`, body),
+  pagarCuota: (cuotaId: number, body: { fecha_pago?: string; tipo_pago: "pac" | "transferencia" | "web" }) =>
+    postJson<{ ok: boolean }>(`/api/cuotas/${cuotaId}/pagar`, body, "PUT"),
+  reabrirCuota: (cuotaId: number) => postJson<{ ok: boolean }>(`/api/cuotas/${cuotaId}/reabrir`, {}, "PUT"),
+  async subirCuotaComprobante(cuotaId: number, file: File) {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(`/api/cuotas/${cuotaId}/comprobante`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json();
+  },
+  flujoSalidas: (sociedad_id?: number) => getJson<{ flujo: FlujoMes[] }>(`/api/salidas/flujo${toQs({ sociedad_id })}`),
 };
 
 export interface ResultadoXml {

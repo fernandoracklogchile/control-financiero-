@@ -7,6 +7,7 @@ export type PaginaId =
   | "pagar"
   | "ordenes"
   | "egresos"
+  | "salidas"
   | "creditos"
   | "vencimientos"
   | "notas-venta"
@@ -28,6 +29,7 @@ const compras: NavItem[] = [
   { id: "ordenes", label: "Órdenes de compra", icon: "clipboard", hint: "OC y facturación" },
   { id: "creditos", label: "Control de créditos", icon: "building", hint: "Plazos y cupos" },
   { id: "egresos", label: "Egresos", icon: "wallet", hint: "Pagos realizados" },
+  { id: "salidas", label: "Salidas", icon: "landmark", hint: "Créditos y flujo de caja" },
   { id: "notas-venta", label: "Notas de venta", icon: "file-text", hint: "Margen" },
   { id: "vencimientos", label: "Vencimientos", icon: "calendar", hint: "Próximos pagos" },
 ];

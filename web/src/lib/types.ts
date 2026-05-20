@@ -68,6 +68,26 @@ export interface SaldoRendicion { empleado: string; monto: number; facturas: num
 export interface CompraPersonal { persona: string; neto: number; iva: number; total: number; facturas: number; }
 export interface OcSugerida { id: number; folio_oc: string; neto: number; fecha_emision: string | null; centro_negocio: string | null; }
 
+export type TipoSalida =
+  | "credito_bancario" | "automotriz" | "imposiciones" | "liquidaciones" | "impuestos"
+  | "tarjeta_credito" | "seguro" | "credito_interno" | "servicio_externo";
+
+export interface ResumenSalida {
+  cuotas: number; pagadas: number; monto_total: number; pagado: number; pendiente: number;
+  proximo_vencimiento: string | null;
+}
+export interface Salida {
+  id: number; sociedad_id: number; sociedad_alias?: string; nombre: string; tipo: TipoSalida;
+  acreedor: string | null; monto_total: number; n_cuotas: number; recurrente: number; notas: string | null;
+  resumen: ResumenSalida;
+}
+export interface SalidaCuota {
+  id: number; salida_id: number; numero: number; periodo: string | null; descripcion: string | null;
+  monto: number; fecha_vencimiento: string | null; estado: "pendiente" | "pagado";
+  fecha_pago: string | null; tipo_pago: string | null; comprobante_path: string | null;
+}
+export interface FlujoMes { periodo: string; total: number; pagado: number; pendiente: number; vencido: number; }
+
 export interface OrdenCompra {
   id: number;
   sociedad_id: number;
