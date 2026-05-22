@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   documento_id        INTEGER NOT NULL,
   fecha               DATE NOT NULL,
   monto               INTEGER NOT NULL,
-  origen              TEXT NOT NULL DEFAULT 'manual',
+  origen              TEXT NOT NULL DEFAULT 'manual' CHECK(origen IN ('manual','banco')),
   movimiento_banco_id INTEGER,
   created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
