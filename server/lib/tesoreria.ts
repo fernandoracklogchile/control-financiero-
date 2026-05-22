@@ -160,3 +160,44 @@ export function sugerenciasMovimientos(db: Database, documentoId: number, ventan
     .map((r) => ({ ...r, dias: diasEntre(d.fecha, r.fecha), exacto: r.monto === d.total }))
     .sort((x, y) => (Number(y.exacto) - Number(x.exacto)) || (Math.abs(x.dias) - Math.abs(y.dias)));
 }
+
+export type MotivoNoCalce = "sin_candidatos" | "varios_ambiguos" | "fuera_ventana" | "monto_fuera_tolerancia";
+export interface FacturaNoCalce {
+  id: number; folio: number; fecha: string; total: number; nombre_contraparte: string;
+  tipo_libro: "compras" | "ventas"; motivo: MotivoNoCalce;
+}
+
+export function motivosNoConciliadas(db: Database, sociedadId?: number, tipoLibro?: "compras" | "ventas", ventanaDias = 120): FacturaNoCalce[] {
+  const tol = getTolerancia(db);
+  const w = ["d.estado_pago='pendiente'", "d.tipo_doc_codigo=33", "d.total>0", "d.movimiento_banco_id IS NULL"];
+  const a: unknown[] = [];
+  if (sociedadId) { w.push("d.sociedad_id=?"); a.push(sociedadId); }
+  if (tipoLibro) { w.push("d.tipo_libro=?"); a.push(tipoLibro); }
+  const docs = db.prepare(
+    `SELECT d.id, d.sociedad_id, d.tipo_libro, d.folio, d.fecha, d.total, d.nombre_contraparte
+       FROM documentos d WHERE ${w.join(" AND ")} ORDER BY d.fecha DESC`
+  ).all(...a) as Array<{ id: number; sociedad_id: number; tipo_libro: "compras" | "ventas"; folio: number; fecha: string; total: number; nombre_contraparte: string }>;
+
+  const out: FacturaNoCalce[] = [];
+  for (const d of docs) {
+    const col = d.tipo_libro === "compras" ? "cargo" : "abono";
+    const min = Math.floor(d.total * (1 - tol)), max = Math.ceil(d.total * (1 + tol));
+    const porMonto = db.prepare(
+      `SELECT fecha FROM movimientos_banco WHERE sociedad_id=? AND documento_id IS NULL AND ${col} BETWEEN ? AND ?`
+    ).all(d.sociedad_id, min, max) as { fecha: string }[];
+
+    let motivo: MotivoNoCalce;
+    if (porMonto.length === 0) {
+      const cercano = db.prepare(
+        `SELECT 1 FROM movimientos_banco WHERE sociedad_id=? AND documento_id IS NULL AND ${col}>0
+           AND fecha BETWEEN ? AND date(?, '+'||?||' day') LIMIT 1`
+      ).get(d.sociedad_id, d.fecha, d.fecha, ventanaDias);
+      motivo = cercano ? "monto_fuera_tolerancia" : "sin_candidatos";
+    } else {
+      const enVentana = porMonto.filter((m) => { const dd = diasEntre(d.fecha, m.fecha); return dd >= 0 && dd <= ventanaDias; });
+      motivo = enVentana.length === 0 ? "fuera_ventana" : "varios_ambiguos";
+    }
+    out.push({ id: d.id, folio: d.folio, fecha: d.fecha, total: d.total, nombre_contraparte: d.nombre_contraparte, tipo_libro: d.tipo_libro, motivo });
+  }
+  return out;
+}
