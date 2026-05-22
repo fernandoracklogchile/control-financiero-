@@ -13,10 +13,10 @@ function newDb(): Database.Database {
      VALUES (1,'sii_ventas','f.xls','h1')`).run();
   return db;
 }
-function insertDoc(db: Database.Database, total: number): number {
+function insertDoc(db: Database.Database, total: number, folio = 1): number {
   const info = db.prepare(`INSERT INTO documentos
     (sociedad_id, tipo_libro, tipo_doc_codigo, tipo_doc_nombre, folio, fecha, rut_contraparte, nombre_contraparte, neto, exento, iva, total, carga_id)
-    VALUES (1,'ventas',33,'Factura',1,'2026-05-01','78.000.000-1','CLI', 0,0,0,?,1)`).run(total);
+    VALUES (1,'ventas',33,'Factura',?,'2026-05-01','78.000.000-1','CLI', 0,0,0,?,1)`).run(folio, total);
   return Number(info.lastInsertRowid);
 }
 
@@ -76,5 +76,29 @@ describe("pagos", () => {
 
   it("tolerancia por defecto es 0.01", () => {
     expect(getTolerancia(db)).toBeCloseTo(0.01, 5);
+  });
+
+  it("no registra abonos en documentos anulados", () => {
+    const id = insertDoc(db, 100_000);
+    db.prepare("UPDATE documentos SET estado_pago='anulado' WHERE id=?").run(id);
+    const r = registrarPago(db, id, { fecha: "2026-05-10", monto: 50_000 });
+    expect(r.ok).toBe(false);
+    expect(totalPagado(db, id)).toBe(0);
+    expect(estadoPago(db, id)).toBe("pendiente");
+  });
+
+  it("respeta la tolerancia en el límite (99% = pagado, 98% = parcial)", () => {
+    const a = insertDoc(db, 100_000, 1);
+    registrarPago(db, a, { fecha: "2026-05-10", monto: 99_000 });
+    expect(estadoPago(db, a)).toBe("pagado");
+    const b = insertDoc(db, 100_000, 2);
+    registrarPago(db, b, { fecha: "2026-05-10", monto: 98_000 });
+    expect(estadoPago(db, b)).toBe("parcial");
+  });
+
+  it("getTolerancia cae a 0.01 si no hay config", () => {
+    const db2 = new Database(":memory:");
+    db2.exec(SCHEMA_SQL);
+    expect(getTolerancia(db2)).toBeCloseTo(0.01, 5);
   });
 });

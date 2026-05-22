@@ -27,12 +27,13 @@ export function ultimaFechaPago(db: Database, documentoId: number): string | nul
 
 export function estadoPago(db: Database, documentoId: number): EstadoCalc {
   const doc = db.prepare("SELECT total, estado_pago FROM documentos WHERE id=?").get(documentoId) as { total: number; estado_pago: string } | undefined;
-  if (!doc) return "pendiente";
+  if (!doc || doc.estado_pago === "anulado") return "pendiente";
   const pagado = totalPagado(db, documentoId);
   if (pagado <= 0) return "pendiente";
   return pagado >= doc.total * (1 - getTolerancia(db)) ? "pagado" : "parcial";
 }
 
+/** pago_id: id en 'pagos' si fuente='manual'; id en 'conciliaciones' si fuente='banco'. quitarPago solo opera sobre filas 'manual'. */
 export interface PagoRow { pago_id: number; fecha: string; monto: number; fuente: "manual" | "banco"; descripcion: string | null; }
 
 export function pagosDocumento(db: Database, documentoId: number): PagoRow[] {
@@ -60,13 +61,19 @@ export function recalcularEstado(db: Database, documentoId: number): EstadoCalc 
 }
 
 export function registrarPago(db: Database, documentoId: number, p: { fecha: string; monto: number }): { ok: boolean; estado: EstadoCalc } {
-  const info = db.prepare("INSERT INTO pagos (documento_id, fecha, monto, origen) VALUES (?,?,?,'manual')").run(documentoId, p.fecha, p.monto);
-  return { ok: info.changes > 0, estado: recalcularEstado(db, documentoId) };
+  const doc = db.prepare("SELECT estado_pago FROM documentos WHERE id=?").get(documentoId) as { estado_pago: string } | undefined;
+  if (!doc || doc.estado_pago === "anulado") return { ok: false, estado: "pendiente" };
+  return db.transaction(() => {
+    db.prepare("INSERT INTO pagos (documento_id, fecha, monto, origen) VALUES (?,?,?,'manual')").run(documentoId, p.fecha, p.monto);
+    return { ok: true, estado: recalcularEstado(db, documentoId) };
+  })();
 }
 
 export function quitarPago(db: Database, pagoId: number): { ok: boolean; estado: EstadoCalc | null } {
   const row = db.prepare("SELECT documento_id, origen FROM pagos WHERE id=?").get(pagoId) as { documento_id: number; origen: string } | undefined;
   if (!row || row.origen !== "manual") return { ok: false, estado: row ? estadoPago(db, row.documento_id) : null };
-  db.prepare("DELETE FROM pagos WHERE id=?").run(pagoId);
-  return { ok: true, estado: recalcularEstado(db, row.documento_id) };
+  return db.transaction(() => {
+    db.prepare("DELETE FROM pagos WHERE id=?").run(pagoId);
+    return { ok: true, estado: recalcularEstado(db, row.documento_id) };
+  })();
 }
