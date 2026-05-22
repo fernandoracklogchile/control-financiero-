@@ -102,3 +102,17 @@ CREATE TABLE IF NOT EXISTS config (
   clave TEXT PRIMARY KEY,
   valor TEXT NOT NULL
 );
+
+-- Pagos: abonos manuales de una factura (los abonos por banco viven en 'conciliaciones').
+CREATE TABLE IF NOT EXISTS pagos (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  documento_id        INTEGER NOT NULL,
+  fecha               DATE NOT NULL,
+  monto               INTEGER NOT NULL,
+  origen              TEXT NOT NULL DEFAULT 'manual',
+  movimiento_banco_id INTEGER,
+  created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
+  FOREIGN KEY(movimiento_banco_id) REFERENCES movimientos_banco(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pagos_doc ON pagos(documento_id);

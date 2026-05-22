@@ -24,6 +24,7 @@ function runMigrations(db: DB): void {
   if (!has("forma_pago")) db.exec("ALTER TABLE documentos ADD COLUMN forma_pago TEXT");
   if (!has("vencimiento_origen")) db.exec("ALTER TABLE documentos ADD COLUMN vencimiento_origen TEXT");
   db.prepare("INSERT OR IGNORE INTO config (clave, valor) VALUES ('plazo_default_dias', '30')").run();
+  db.prepare("INSERT OR IGNORE INTO config (clave, valor) VALUES ('tolerancia_conciliacion', '0.01')").run();
 
   // Compras v2: medio de pago, respaldo, rendición y compras personales.
   if (!has("medio_pago")) db.exec("ALTER TABLE documentos ADD COLUMN medio_pago TEXT");
