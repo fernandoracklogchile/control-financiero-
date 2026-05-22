@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import Database from "better-sqlite3";
 import { SCHEMA_SQL } from "../server/db/schema.js";
 import { totalPagado, estadoPago, registrarPago, quitarPago, pagosDocumento, recalcularEstado, getTolerancia } from "../server/lib/pagos.js";
+import { conciliarManual, desconciliar } from "../server/lib/tesoreria.js";
 
 function newDb(): Database.Database {
   const db = new Database(":memory:");
@@ -102,8 +103,7 @@ describe("pagos", () => {
     expect(getTolerancia(db2)).toBeCloseTo(0.01, 5);
   });
 
-  it("conciliarManual + abono manual completan el pago combinando ambas fuentes", async () => {
-    const { conciliarManual, desconciliar } = await import("../server/lib/tesoreria.js");
+  it("conciliarManual + abono manual completan el pago combinando ambas fuentes", () => {
     const id = insertDoc(db, 100_000);
     const mov = db.prepare(`INSERT INTO movimientos_banco
       (sociedad_id, cuenta_corriente, banco, fecha, descripcion, n_documento, cargo, abono, saldo_despues, conciliado_banco, carga_id)

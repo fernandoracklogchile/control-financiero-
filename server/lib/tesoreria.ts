@@ -15,7 +15,7 @@ function montoMov(m: { cargo: number; abono: number }, tipo: "compras" | "ventas
   return tipo === "compras" ? m.cargo : m.abono;
 }
 
-/** Vincula una factura con uno o más movimientos de SU MISMA empresa. Marca pagada si la suma cubre el total (±1%). */
+/** Vincula una factura con uno o más movimientos de SU MISMA empresa. Marca pagada si la suma cubre el total (±tolerancia (config tolerancia_conciliacion)). */
 export function conciliarManual(db: Database, documentoId: number, movimientoIds: number[]): { ok: boolean; conciliado: boolean; error?: string } {
   const doc = db.prepare("SELECT id, sociedad_id, tipo_libro, total, fecha FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
   if (!doc || movimientoIds.length === 0) return { ok: false, conciliado: false };
@@ -32,8 +32,10 @@ export function conciliarManual(db: Database, documentoId: number, movimientoIds
       db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(documentoId, mid);
     }
     const estado = recalcularEstado(db, documentoId);
-    const primerMov = (db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=? ORDER BY id LIMIT 1").get(documentoId) as { mid: number } | undefined)?.mid ?? null;
-    db.prepare("UPDATE documentos SET movimiento_banco_id=?, conciliado_score=1 WHERE id=?").run(primerMov, documentoId);
+    if (estado === "pagado") {
+      const primerMov = (db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=? ORDER BY id LIMIT 1").get(documentoId) as { mid: number } | undefined)?.mid ?? null;
+      db.prepare("UPDATE documentos SET movimiento_banco_id=?, conciliado_score=1 WHERE id=?").run(primerMov, documentoId);
+    }
     return estado === "pagado";
   });
   try {
