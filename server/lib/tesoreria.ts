@@ -1,6 +1,5 @@
 import type { Database } from "better-sqlite3";
-
-const TOLERANCIA = 0.01; // ±1% para "aproximado"
+import { recalcularEstado, getTolerancia } from "./pagos.js";
 
 function diasEntre(a: string, b: string): number {
   const da = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
@@ -32,17 +31,10 @@ export function conciliarManual(db: Database, documentoId: number, movimientoIds
       insLink.run(documentoId, mid, montoMov(m, doc.tipo_libro));
       db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(documentoId, mid);
     }
-    const suma = (db.prepare("SELECT COALESCE(SUM(monto),0) s FROM conciliaciones WHERE documento_id=?").get(documentoId) as { s: number }).s;
-    const conciliado = suma >= doc.total * (1 - TOLERANCIA);
-    if (conciliado) {
-      const fechaPago = (db.prepare(
-        "SELECT MAX(m.fecha) f FROM conciliaciones c JOIN movimientos_banco m ON m.id=c.movimiento_banco_id WHERE c.documento_id=?"
-      ).get(documentoId) as { f: string }).f;
-      const primerMov = (db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=? ORDER BY id LIMIT 1").get(documentoId) as { mid: number }).mid;
-      db.prepare("UPDATE documentos SET estado_pago='pagado', fecha_pago=?, movimiento_banco_id=?, conciliado_score=1 WHERE id=?")
-        .run(fechaPago, primerMov, documentoId);
-    }
-    return conciliado;
+    const estado = recalcularEstado(db, documentoId);
+    const primerMov = (db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=? ORDER BY id LIMIT 1").get(documentoId) as { mid: number } | undefined)?.mid ?? null;
+    db.prepare("UPDATE documentos SET movimiento_banco_id=?, conciliado_score=1 WHERE id=?").run(primerMov, documentoId);
+    return estado === "pagado";
   });
   try {
     return { ok: true, conciliado: tx() };
@@ -60,7 +52,8 @@ export function desconciliar(db: Database, documentoId: number): void {
     const movs = db.prepare("SELECT movimiento_banco_id mid FROM conciliaciones WHERE documento_id=?").all(documentoId) as { mid: number }[];
     for (const m of movs) db.prepare("UPDATE movimientos_banco SET documento_id=NULL, conciliado_score=NULL WHERE id=?").run(m.mid);
     db.prepare("DELETE FROM conciliaciones WHERE documento_id=?").run(documentoId);
-    db.prepare("UPDATE documentos SET estado_pago='pendiente', fecha_pago=NULL, movimiento_banco_id=NULL, conciliado_score=NULL WHERE id=?").run(documentoId);
+    db.prepare("UPDATE documentos SET movimiento_banco_id=NULL, conciliado_score=NULL WHERE id=?").run(documentoId);
+    recalcularEstado(db, documentoId);
   })();
 }
 
@@ -94,8 +87,8 @@ export function autoConciliar(db: Database, sociedadId?: number, ventanaDias = 1
       db.prepare("INSERT OR IGNORE INTO conciliaciones (documento_id, movimiento_banco_id, monto, auto) VALUES (?,?,?,1)")
         .run(d.id, elegido.id, d.total);
       db.prepare("UPDATE movimientos_banco SET documento_id=?, conciliado_score=1 WHERE id=?").run(d.id, elegido.id);
-      db.prepare("UPDATE documentos SET estado_pago='pagado', fecha_pago=?, movimiento_banco_id=?, conciliado_score=1 WHERE id=?")
-        .run(elegido.fecha, elegido.id, d.id);
+      db.prepare("UPDATE documentos SET movimiento_banco_id=?, conciliado_score=1 WHERE id=?").run(elegido.id, d.id);
+      recalcularEstado(db, d.id);
     })();
     n++;
   }
@@ -152,7 +145,8 @@ export function sugerenciasMovimientos(db: Database, documentoId: number, ventan
   const d = db.prepare("SELECT sociedad_id, tipo_libro, fecha, total FROM documentos WHERE id=?").get(documentoId) as DocRow | undefined;
   if (!d) return [];
   const col = d.tipo_libro === "compras" ? "cargo" : "abono";
-  const min = Math.floor(d.total * (1 - TOLERANCIA)), max = Math.ceil(d.total * (1 + TOLERANCIA));
+  const tol = getTolerancia(db);
+  const min = Math.floor(d.total * (1 - tol)), max = Math.ceil(d.total * (1 + tol));
   const rows = db.prepare(
     `SELECT id, fecha, descripcion, ${col} AS monto FROM movimientos_banco
       WHERE sociedad_id=? AND documento_id IS NULL AND ${col}>0

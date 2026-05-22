@@ -101,4 +101,21 @@ describe("pagos", () => {
     db2.exec(SCHEMA_SQL);
     expect(getTolerancia(db2)).toBeCloseTo(0.01, 5);
   });
+
+  it("conciliarManual + abono manual completan el pago combinando ambas fuentes", async () => {
+    const { conciliarManual, desconciliar } = await import("../server/lib/tesoreria.js");
+    const id = insertDoc(db, 100_000);
+    const mov = db.prepare(`INSERT INTO movimientos_banco
+      (sociedad_id, cuenta_corriente, banco, fecha, descripcion, n_documento, cargo, abono, saldo_despues, conciliado_banco, carga_id)
+      VALUES (1,'9417124-5','SANTANDER','2026-05-15','ABONO','0',0,60000,0,0,1)`).run();
+    registrarPago(db, id, { fecha: "2026-05-12", monto: 40_000 });
+    const r = conciliarManual(db, id, [Number(mov.lastInsertRowid)]);
+    expect(r.ok).toBe(true);
+    expect(r.conciliado).toBe(true); // 40k manual + 60k banco = 100k
+    const doc = db.prepare("SELECT estado_pago FROM documentos WHERE id=?").get(id) as any;
+    expect(doc.estado_pago).toBe("pagado");
+    desconciliar(db, id);
+    expect(estadoPago(db, id)).toBe("parcial");
+    expect(totalPagado(db, id)).toBe(40_000);
+  });
 });
