@@ -329,7 +329,7 @@ function ZonaPdf({ tipo, sociedadId, onError }: { tipo: "oc" | "nv"; sociedadId:
 function ConfirmarPdf({ tipo, parsed, sociedadId, onClose, onError }: { tipo: "oc" | "nv"; parsed: PdfParsed; sociedadId: number; onClose: () => void; onError: (m: string) => void }): JSX.Element {
   const campos: [string, string][] = tipo === "oc"
     ? [["folioOc", "Folio OC"], ["rutProveedor", "RUT proveedor"], ["nombreProveedor", "Proveedor"], ["centroNegocio", "Centro de negocio"], ["neto", "Neto"], ["iva", "IVA"], ["total", "Total"]]
-    : [["numero", "N° nota de venta"], ["cliente", "Cliente"], ["rutCliente", "RUT cliente"], ["neto", "Venta neta"], ["iva", "IVA"], ["total", "Total"]];
+    : [["numero", "N° nota de venta"], ["cliente", "Cliente"], ["rutCliente", "RUT cliente"], ["formaPago", "Forma de pago"], ["fechaEmision", "Fecha emisión"], ["fechaEntrega", "Fecha despacho/entrega"], ["ppto", "PPTO N°"], ["neto", "Venta neta"], ["iva", "IVA"], ["total", "Total"]];
   const [val, setVal] = useState<Record<string, string>>(
     Object.fromEntries(campos.map(([k]) => [k, String(parsed[k] ?? "")]))
   );
@@ -341,6 +341,8 @@ function ConfirmarPdf({ tipo, parsed, sociedadId, onClose, onError }: { tipo: "o
       if (tipo === "nv") {
         await api.crearNotaVenta(sociedadId, {
           numero: val.numero, cliente: val.cliente, rut_cliente: val.rutCliente,
+          forma_pago: val.formaPago || undefined, fecha_emision: val.fechaEmision || undefined,
+          fecha_entrega: val.fechaEntrega || undefined, ppto: val.ppto || undefined,
           neto: Number(val.neto), iva: Number(val.iva), total: Number(val.total),
         });
       } else {
