@@ -26,6 +26,9 @@ type Tone = "ok" | "warn" | "danger" | "muted" | "soft";
 function estadoBadge(doc: Documento, tipo: "compras" | "ventas"): { label: string; tone: Tone } {
   if (doc.estado_pago === "pagado") return { label: "Pagado", tone: "muted" };
   if (doc.estado_pago === "anulado") return { label: "Anulado", tone: "muted" };
+  if ((doc.total_pagado ?? 0) > 0) {
+    return { label: `Parcial ${Math.round(((doc.total_pagado ?? 0) / doc.total) * 100)}%`, tone: "soft" };
+  }
 
   // Compras: usar la fecha de vencimiento real (estimada o confirmada por XML).
   // Colorimetría: vencida = rojo, ≤7d = naranja, ≤30d = ámbar, con holgura = verde.
@@ -73,12 +76,6 @@ export function Documentos({ tipo }: Props): JSX.Element {
     recargar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sociedadActiva, tipo, estado, desde, hasta]);
-
-  async function togglePagado(doc: Documento): Promise<void> {
-    if (doc.estado_pago === "pagado") await api.marcarPendiente(doc.id);
-    else await api.marcarPagado(doc.id);
-    recargar();
-  }
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -164,6 +161,15 @@ export function Documentos({ tipo }: Props): JSX.Element {
             }),
           ]
         : []),
+      helper.accessor("fecha_pago", {
+        header: "Fecha de pago",
+        cell: (c) =>
+          c.getValue() ? (
+            <span className="num text-slate-600">{formatoFecha(c.getValue() as string)}</span>
+          ) : (
+            <span className="text-slate-300">—</span>
+          ),
+      }),
       helper.display({
         id: "estado",
         header: "Estado",
@@ -182,7 +188,6 @@ export function Documentos({ tipo }: Props): JSX.Element {
         id: "acciones",
         header: "",
         cell: (c) => {
-          const pagado = c.row.original.estado_pago === "pagado";
           // Compras: abrir el detalle (forma de pago, OC, pago con respaldo).
           if (tipo === "compras") {
             return (
@@ -196,21 +201,7 @@ export function Documentos({ tipo }: Props): JSX.Element {
               </button>
             );
           }
-          return (
-            <button
-              type="button"
-              onClick={() => void togglePagado(c.row.original)}
-              className={clsx(
-                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
-                pagado
-                  ? "border-slate-200 text-slate-500 hover:bg-slate-50"
-                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-              )}
-            >
-              <Icon name={pagado ? "undo" : "check"} size={14} />
-              {pagado ? "Pendiente" : "Pagado"}
-            </button>
-          );
+          return <PagoPopover doc={c.row.original} onDone={recargar} />;
         },
       }),
     ],
@@ -376,6 +367,62 @@ export function Documentos({ tipo }: Props): JSX.Element {
           onClose={() => setDetalle(null)}
           onChange={recargar}
         />
+      )}
+    </div>
+  );
+}
+
+function PagoPopover({ doc, onDone }: { doc: Documento; onDone: () => void }): JSX.Element {
+  const [abierto, setAbierto] = useState(false);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const restante = Math.max(0, doc.total - (doc.total_pagado ?? 0));
+  const [fecha, setFecha] = useState(hoy);
+  const [monto, setMonto] = useState(String(restante));
+  const pagado = doc.estado_pago === "pagado";
+
+  async function registrar(total: boolean): Promise<void> {
+    if (total) await api.marcarPagado(doc.id, fecha);
+    else await api.agregarAbono(doc.id, fecha, Number(monto) || 0);
+    setAbierto(false);
+    onDone();
+  }
+  async function revertir(): Promise<void> {
+    await api.marcarPendiente(doc.id);
+    setAbierto(false);
+    onDone();
+  }
+
+  return (
+    <div className="relative inline-block">
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        className={clsx(
+          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
+          pagado ? "border-slate-200 text-slate-500 hover:bg-slate-50" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+        )}
+      >
+        <Icon name={pagado ? "undo" : "check"} size={14} /> {pagado ? "Pagado" : "Cobrar"}
+      </button>
+      {abierto && (
+        <div className="absolute right-0 z-40 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-elevated" onClick={(e) => e.stopPropagation()}>
+          <div className="text-[0.65rem] font-semibold uppercase text-slate-400">Registrar cobro</div>
+          <label className="mt-2 block text-xs font-semibold text-slate-500">
+            Fecha
+            <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+          </label>
+          <label className="mt-2 block text-xs font-semibold text-slate-500">
+            Monto del abono
+            <input type="number" value={monto} onChange={(e) => setMonto(e.target.value)} className="num mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-right text-sm" />
+          </label>
+          <div className="mt-3 flex flex-col gap-1.5">
+            <button type="button" onClick={() => void registrar(false)} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">Registrar abono</button>
+            <button type="button" onClick={() => void registrar(true)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Marcar pagada (saldo total)</button>
+            {(doc.estado_pago === "pagado" || (doc.total_pagado ?? 0) > 0) && (
+              <button type="button" onClick={() => void revertir()} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Volver a pendiente</button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
