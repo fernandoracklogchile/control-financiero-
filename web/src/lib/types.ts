@@ -282,6 +282,8 @@ export interface FacturaNoCalce {
   id: number; folio: number; fecha: string; total: number; nombre_contraparte: string;
   tipo_libro: "compras" | "ventas"; motivo: MotivoNoCalce;
 }
+export interface PagoDoc { pago_id: number; fecha: string; monto: number; fuente: "manual" | "banco"; descripcion: string | null; }
+export interface PagosResponse { pagos: PagoDoc[]; total: number; total_pagado: number; estado: "pendiente" | "parcial" | "pagado"; }
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
 export interface ProyeccionProducto {

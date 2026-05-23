@@ -79,10 +79,19 @@ export const api = {
       "/api/conciliar",
       { sociedad_id: sociedadId }
     ),
-  marcarPagado: (docId: number, fecha?: string) =>
-    postJson<{ ok: boolean }>(`/api/documentos/${docId}/pagado`, { fecha_pago: fecha }),
+  marcarPagado: (docId: number, fecha?: string, monto?: number) =>
+    postJson<{ ok: boolean; estado?: string }>(`/api/documentos/${docId}/pagado`, { fecha_pago: fecha, monto }),
   marcarPendiente: (docId: number) =>
     postJson<{ ok: boolean }>(`/api/documentos/${docId}/pendiente`, {}),
+  documentoPagos: (docId: number) =>
+    getJson<import("./types").PagosResponse>(`/api/documentos/${docId}/pagos`),
+  agregarAbono: (docId: number, fecha: string, monto: number) =>
+    postJson<{ ok: boolean; estado: string }>(`/api/documentos/${docId}/abono`, { fecha, monto }),
+  async quitarAbono(docId: number, pagoId: number) {
+    const r = await fetch(`/api/documentos/${docId}/abono/${pagoId}`, { method: "DELETE" });
+    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    return r.json() as Promise<{ ok: boolean; estado: string }>;
+  },
   async uploadFile(endpoint: "sii" | "cartola", file: File): Promise<ResultadoCarga> {
     const fd = new FormData();
     fd.append("file", file);
