@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha } from "../lib/formato";
 import { Icon } from "../components/Icon";
-import type { NotaVenta, NvFacturaLink, FacturaVentaSugerida, ResumenNv, NvCostoLink, CostoSugerido, EstadoResultadoNv } from "../lib/types";
+import type { NotaVenta, NvFacturaLink, FacturaVentaSugerida, ResumenNv, NvCostoLink, CostoSugerido, EstadoResultadoNv, PagoDoc } from "../lib/types";
 
 const ENTREGA_LABEL: Record<string, string> = {
   contra_materiales: "Contra entrega de materiales",
@@ -195,10 +195,7 @@ function DetalleNV({ id, onClose, onChange }: { id: number; onClose: () => void;
               {facturas.length === 0 ? <p className="text-sm text-slate-400">Ninguna factura asociada.</p> : (
                 <ul className="space-y-1.5">
                   {facturas.map((f) => (
-                    <li key={f.link_id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                      <span>Folio <span className="num font-semibold">{f.folio}</span> · {formatoCLP(f.monto_asociado)} · <span className={f.estado_pago === "pagado" ? "text-emerald-600" : "text-amber-600"}>{f.estado_pago === "pagado" ? "cobrada" : "por cobrar"}</span></span>
-                      <button type="button" onClick={() => void quitar(f.documento_id)} className="text-xs font-semibold text-rose-600 hover:underline">Quitar</button>
-                    </li>
+                    <FacturaConAbonos key={f.link_id} f={f} onChange={() => { cargar(); onChange(); }} onQuitar={() => void quitar(f.documento_id)} />
                   ))}
                 </ul>
               )}
@@ -341,6 +338,56 @@ function FormNuevaNota({ sociedadId, onClose, onSaved }: { sociedadId: number; o
         </div>
       </div>
     </div>
+  );
+}
+
+function FacturaConAbonos({ f, onChange, onQuitar }: { f: NvFacturaLink; onChange: () => void; onQuitar: () => void }): JSX.Element {
+  const [pagos, setPagos] = useState<PagoDoc[]>([]);
+  const [tot, setTot] = useState<{ total: number; pagado: number; estado: string }>({ total: 0, pagado: 0, estado: "pendiente" });
+  const [form, setForm] = useState(false);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [fecha, setFecha] = useState(hoy);
+  const [monto, setMonto] = useState("");
+
+  function cargarPagos(): void {
+    api.documentoPagos(f.documento_id).then((r) => { setPagos(r.pagos); setTot({ total: r.total, pagado: r.total_pagado, estado: r.estado }); }).catch(console.error);
+  }
+  useEffect(cargarPagos, [f.documento_id]);
+
+  async function abonar(): Promise<void> {
+    await api.agregarAbono(f.documento_id, fecha, Number(monto) || 0);
+    setForm(false); setMonto(""); cargarPagos(); onChange();
+  }
+  async function quitarAbono(pagoId: number): Promise<void> { await api.quitarAbono(f.documento_id, pagoId); cargarPagos(); onChange(); }
+
+  const estadoTxt = tot.estado === "pagado" ? "cobrada" : tot.estado === "parcial" ? `parcial ${Math.round((tot.pagado / (tot.total || 1)) * 100)}%` : "por cobrar";
+  return (
+    <li className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      <div className="flex items-center justify-between">
+        <span>Folio <span className="num font-semibold">{f.folio}</span> · {formatoCLP(f.monto_asociado)} · <span className={tot.estado === "pagado" ? "text-emerald-600" : "text-amber-600"}>{estadoTxt}</span></span>
+        <span>
+          <button type="button" onClick={() => setForm((v) => !v)} className="text-xs font-semibold text-brand-600 hover:underline">Registrar abono</button>
+          <button type="button" onClick={onQuitar} className="ml-2 text-xs font-semibold text-rose-600 hover:underline">Quitar</button>
+        </span>
+      </div>
+      {pagos.length > 0 && (
+        <ul className="mt-1.5 space-y-1">
+          {pagos.map((p) => (
+            <li key={`${p.fuente}-${p.pago_id}`} className="flex items-center justify-between text-xs text-slate-500">
+              <span>{formatoFecha(p.fecha)} · {formatoCLP(p.monto)} · {p.fuente === "banco" ? "banco" : "manual"}</span>
+              {p.fuente === "manual" && <button type="button" onClick={() => void quitarAbono(p.pago_id)} className="text-rose-600 hover:underline">quitar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {form && (
+        <div className="mt-2 flex items-end gap-2">
+          <label className="text-[0.65rem] font-semibold text-slate-500">Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="mt-0.5 block rounded border border-slate-200 px-2 py-1 text-xs" /></label>
+          <label className="text-[0.65rem] font-semibold text-slate-500">Monto<input type="number" value={monto} onChange={(e) => setMonto(e.target.value)} className="num mt-0.5 block w-28 rounded border border-slate-200 px-2 py-1 text-right text-xs" /></label>
+          <button type="button" onClick={() => void abonar()} className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700">Guardar</button>
+        </div>
+      )}
+    </li>
   );
 }
 
