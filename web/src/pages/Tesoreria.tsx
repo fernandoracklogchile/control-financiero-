@@ -5,7 +5,7 @@ import { useFiltros, sociedadIdParaApi } from "../store/filtros";
 import { formatoCLP, formatoFecha, formatoNumero } from "../lib/formato";
 import { KPICard } from "../components/KPICard";
 import { Icon } from "../components/Icon";
-import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido, CartolaMensual, MovimientoDetalle } from "../lib/types";
+import type { DashboardTesoreria, FacturaPendiente, MovSinConciliar, MovSugerido, CartolaMensual, MovimientoDetalle, FacturaNoCalce, MotivoNoCalce } from "../lib/types";
 
 const MESES_T = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const fmtMes = (p: string): string => `${MESES_T[Number(p.slice(5, 7))]} ${p.slice(0, 4)}`;
@@ -13,10 +13,12 @@ const fmtMes = (p: string): string => `${MESES_T[Number(p.slice(5, 7))]} ${p.sli
 export function Tesoreria(): JSX.Element {
   const { sociedadActiva } = useFiltros();
   const sid = sociedadIdParaApi(sociedadActiva);
-  const [vista, setVista] = useState<"conciliar" | "sin_conciliar" | "cartolas">("conciliar");
+  const [vista, setVista] = useState<"conciliar" | "sin_conciliar" | "no_calza" | "cartolas">("conciliar");
   const [dash, setDash] = useState<DashboardTesoreria | null>(null);
   const [facturas, setFacturas] = useState<FacturaPendiente[]>([]);
   const [sinConc, setSinConc] = useState<MovSinConciliar[]>([]);
+  const [noCalza, setNoCalza] = useState<FacturaNoCalce[]>([]);
+  const [tol, setTol] = useState<number>(0.01);
   const [cartolas, setCartolas] = useState<CartolaMensual[]>([]);
   const [verCartola, setVerCartola] = useState<CartolaMensual | null>(null);
   const [tipo, setTipo] = useState<"compras" | "ventas">("compras");
@@ -28,6 +30,8 @@ export function Tesoreria(): JSX.Element {
     api.tesoreriaDashboard(sid).then(setDash).catch(console.error);
     api.tesoreriaFacturasPendientes({ sociedad_id: sid, tipo_libro: tipo }).then((r) => setFacturas(r.facturas)).catch(console.error);
     api.tesoreriaSinConciliar(sid).then((r) => setSinConc(r.movimientos)).catch(console.error);
+    api.tesoreriaNoConciliadas({ sociedad_id: sid, tipo_libro: tipo }).then((r) => setNoCalza(r.facturas)).catch(console.error);
+    api.tesoreriaConfig().then((r) => setTol(r.tolerancia)).catch(console.error);
     api.tesoreriaCartolas(sid).then((r) => setCartolas(r.cartolas)).catch(console.error);
   }
   useEffect(recargar, [sociedadActiva, tipo]);
@@ -53,7 +57,7 @@ export function Tesoreria(): JSX.Element {
             <Icon name="check" size={15} /> {busy ? "Conciliando…" : "Auto-conciliar exactos"}
           </button>
           <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-            {([["conciliar", "Conciliar"], ["sin_conciliar", "Sin conciliar"], ["cartolas", "Cartolas"]] as const).map(([v, l]) => (
+            {([["conciliar", "Conciliar"], ["sin_conciliar", "Sin conciliar"], ["no_calza", "Por qué no calzó"], ["cartolas", "Cartolas"]] as const).map(([v, l]) => (
               <button key={v} type="button" onClick={() => setVista(v)}
                 className={clsx("rounded-md px-3 py-1.5 text-sm font-semibold transition-all", vista === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
             ))}
@@ -131,6 +135,41 @@ export function Tesoreria(): JSX.Element {
               {sinConc.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-sm text-slate-400">Todos los movimientos están conciliados. 🎯</td></tr>}
             </tbody>
           </table>
+        </div>
+      ) : vista === "no_calza" ? (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+            <span className="font-semibold text-slate-700">Tolerancia de monto</span>
+            <input type="number" step="0.5" min={0} max={50} value={(tol * 100).toFixed(1)}
+              onChange={(e) => setTol(Number(e.target.value) / 100)}
+              className="num w-20 rounded border border-slate-200 px-2 py-1 text-right" />
+            <span className="text-slate-500">%</span>
+            <button type="button" onClick={() => void api.setTesoreriaConfig(tol).then(recargar)}
+              className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700">Guardar</button>
+            <span className="ml-auto text-xs text-slate-400">Facturas {tipo === "compras" ? "por pagar" : "por cobrar"} sin conciliar</span>
+          </div>
+          <div className="panel overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 text-left font-semibold">Factura</th>
+                  <th className="px-4 py-3 text-right font-semibold">Total</th>
+                  <th className="px-4 py-3 text-left font-semibold">Motivo</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {noCalza.map((f) => (
+                  <tr key={f.id} className="cursor-pointer hover:bg-brand-50/40"
+                    onClick={() => { setTipo(f.tipo_libro); setVista("conciliar"); setSel({ id: f.id, tipo_libro: f.tipo_libro, folio: f.folio, fecha: f.fecha, total: f.total, nombre_contraparte: f.nombre_contraparte, sociedad_alias: "" }); }}>
+                    <td className="px-4 py-2.5"><div className="font-medium text-slate-800">{f.nombre_contraparte}</div><div className="num text-xs text-slate-400">Folio {f.folio} · {formatoFecha(f.fecha)}</div></td>
+                    <td className="num px-4 py-2.5 text-right font-semibold text-slate-800">{formatoCLP(f.total)}</td>
+                    <td className="px-4 py-2.5">{motivoChip(f.motivo)}</td>
+                  </tr>
+                ))}
+                {noCalza.length === 0 && <tr><td colSpan={3} className="py-10 text-center text-sm text-slate-400">No hay facturas pendientes sin conciliar.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="panel overflow-hidden">
@@ -219,7 +258,7 @@ function DetalleCartola({ cartola, onClose }: { cartola: CartolaMensual; onClose
                   <td className="px-3 py-1.5">
                     {m.documento_id ? (
                       <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
-                        <Icon name="check" size={12} /> Folio {m.doc_folio} · {m.doc_nombre}
+                        <Icon name="check" size={12} /> Folio {m.doc_folio} · {m.doc_nombre} · pagado {formatoFecha(m.fecha)}
                       </span>
                     ) : <span className="text-xs text-slate-400">— sin conciliar</span>}
                   </td>
@@ -232,6 +271,17 @@ function DetalleCartola({ cartola, onClose }: { cartola: CartolaMensual; onClose
       </div>
     </div>
   );
+}
+
+function motivoChip(m: MotivoNoCalce): JSX.Element {
+  const map: Record<string, { txt: string; cls: string }> = {
+    sin_candidatos: { txt: "Sin movimientos que calcen", cls: "bg-slate-100 text-slate-600" },
+    varios_ambiguos: { txt: "Varios candidatos (ambiguo)", cls: "bg-amber-50 text-amber-700" },
+    fuera_ventana: { txt: "Monto calza pero fuera de fecha", cls: "bg-orange-50 text-orange-700" },
+    monto_fuera_tolerancia: { txt: "Hay movimiento, monto distinto", cls: "bg-rose-50 text-rose-700" },
+  };
+  const x = map[m] ?? { txt: m, cls: "bg-slate-100 text-slate-600" };
+  return <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", x.cls)}>{x.txt}</span>;
 }
 
 function PanelConciliar({ factura, onDone }: { factura: FacturaPendiente; onDone: () => void }): JSX.Element {

@@ -28,6 +28,8 @@ export interface Documento {
   vencimiento_origen: "plazo" | "xml" | null;
   fecha_vencimiento: string | null;
   fecha_pago: string | null;
+  total_pagado?: number;
+  estado_pago_calc?: "pendiente" | "parcial" | "pagado" | "anulado";
   movimiento_banco_id: number | null;
   conciliado_score: number | null;
   carga_id: number;
@@ -274,6 +276,11 @@ export interface CartolaMensual {
 export interface MovimientoDetalle {
   id: number; fecha: string; descripcion: string; cargo: number; abono: number; saldo_despues: number;
   documento_id: number | null; doc_folio: number | null; doc_nombre: string | null; doc_total: number | null; doc_tipo: string | null;
+}
+export type MotivoNoCalce = "sin_candidatos" | "varios_ambiguos" | "fuera_ventana" | "monto_fuera_tolerancia";
+export interface FacturaNoCalce {
+  id: number; folio: number; fecha: string; total: number; nombre_contraparte: string;
+  tipo_libro: "compras" | "ventas"; motivo: MotivoNoCalce;
 }
 
 export interface Producto { id: number; nombre: string; categoria: string | null; }
