@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "../db/connection.js";
 import { conciliarSociedad } from "../lib/conciliacion.js";
 import { recomputarEstimados, normalizarRut } from "../lib/vencimientos.js";
+import { totalPagado, estadoPago, pagosDocumento, registrarPago, quitarPago } from "../lib/pagos.js";
 
 const FiltrosDocumentos = z.object({
   sociedad_id: z.coerce.number().int().optional(),
@@ -23,6 +24,7 @@ const FiltrosMovimientos = z.object({
 const MarcarPagado = z.object({
   fecha_pago: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   movimiento_banco_id: z.number().int().nullable().optional(),
+  monto: z.number().int().positive().optional(),
 });
 
 export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
@@ -62,7 +64,12 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
          LIMIT 1000`
       )
       .all(...args);
-    return { documentos: rows };
+    const documentos = (rows as Array<Record<string, unknown> & { id: number; estado_pago: string }>).map((d) => {
+      const pagado = totalPagado(db, d.id);
+      const calc = d.estado_pago === "pagado" ? "pagado" : d.estado_pago === "anulado" ? "anulado" : pagado > 0 ? "parcial" : "pendiente";
+      return { ...d, total_pagado: pagado, estado_pago_calc: calc };
+    });
+    return { documentos };
   });
 
   app.get("/api/movimientos", async (req) => {
@@ -173,16 +180,18 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
     const body = MarcarPagado.parse(req.body ?? {});
     const db = getDb();
     const hoy = new Date().toISOString().slice(0, 10);
-    const info = db
-      .prepare(
-        `UPDATE documentos
-           SET estado_pago = 'pagado',
-               fecha_pago = ?,
-               movimiento_banco_id = ?
-         WHERE id = ?`
-      )
-      .run(body.fecha_pago ?? hoy, body.movimiento_banco_id ?? null, id);
-    return { ok: true, updated: info.changes };
+    const fecha = body.fecha_pago ?? hoy;
+    if (body.monto) {
+      const r = registrarPago(db, id, { fecha, monto: body.monto });
+      return { ok: r.ok, estado: r.estado };
+    }
+    // Pago total: registrar abono por el saldo restante y dejar pagado.
+    const doc = db.prepare("SELECT total FROM documentos WHERE id=?").get(id) as { total: number } | undefined;
+    const restante = Math.max(0, (doc?.total ?? 0) - totalPagado(db, id));
+    if (restante > 0) registrarPago(db, id, { fecha, monto: restante });
+    db.prepare("UPDATE documentos SET estado_pago='pagado', fecha_pago=?, movimiento_banco_id=? WHERE id=?")
+      .run(fecha, body.movimiento_banco_id ?? null, id);
+    return { ok: true, estado: "pagado" as const };
   });
 
   app.post("/api/documentos/:id/pendiente", async (req) => {
@@ -197,6 +206,8 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
           "UPDATE movimientos_banco SET documento_id = NULL, conciliado_score = NULL WHERE id = ?"
         ).run(doc.movimiento_banco_id);
       }
+      db.prepare("DELETE FROM pagos WHERE documento_id=?").run(id);
+      db.prepare("DELETE FROM conciliaciones WHERE documento_id=?").run(id);
       db.prepare(
         `UPDATE documentos
            SET estado_pago = 'pendiente',
@@ -213,6 +224,26 @@ export async function registerDatosRoutes(app: FastifyInstance): Promise<void> {
       ).run(id);
     })();
     return { ok: true };
+  });
+
+  app.get("/api/documentos/:id/pagos", async (req) => {
+    const id = z.coerce.number().int().parse((req.params as { id: string }).id);
+    const db = getDb();
+    const doc = db.prepare("SELECT total FROM documentos WHERE id=?").get(id) as { total: number } | undefined;
+    return { pagos: pagosDocumento(db, id), total: doc?.total ?? 0, total_pagado: totalPagado(db, id), estado: estadoPago(db, id) };
+  });
+
+  app.post("/api/documentos/:id/abono", async (req) => {
+    const id = z.coerce.number().int().parse((req.params as { id: string }).id);
+    const b = z.object({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), monto: z.number().int().positive() }).parse(req.body);
+    const r = registrarPago(getDb(), id, { fecha: b.fecha, monto: b.monto });
+    return { ok: r.ok, estado: r.estado };
+  });
+
+  app.delete("/api/documentos/:id/abono/:pagoId", async (req) => {
+    const p = req.params as { id: string; pagoId: string };
+    const r = quitarPago(getDb(), Number(p.pagoId));
+    return { ok: r.ok, estado: r.estado };
   });
 
   // ---- Condiciones de pago (plazos de crédito) ----

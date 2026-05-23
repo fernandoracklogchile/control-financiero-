@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { getDb } from "../db/connection.js";
-import { conciliarManual, desconciliar, autoConciliar, dashboardTesoreria, sugerenciasMovimientos, cartolasMensuales } from "../lib/tesoreria.js";
+import { conciliarManual, desconciliar, autoConciliar, dashboardTesoreria, sugerenciasMovimientos, cartolasMensuales, motivosNoConciliadas } from "../lib/tesoreria.js";
+import { getTolerancia } from "../lib/pagos.js";
 
 export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tesoreria/dashboard", async (req) => {
@@ -74,5 +75,21 @@ export async function registerTesoreriaRoutes(app: FastifyInstance): Promise<voi
   app.post("/api/tesoreria/auto", async (req) => {
     const b = z.object({ sociedad_id: z.coerce.number().int().optional() }).parse(req.body ?? {});
     return { ok: true, conciliados: autoConciliar(getDb(), b.sociedad_id) };
+  });
+
+  app.get("/api/tesoreria/no-conciliadas", async (req) => {
+    const f = z.object({ sociedad_id: z.coerce.number().int().optional(), tipo_libro: z.enum(["compras", "ventas"]).optional() }).parse(req.query);
+    return { facturas: motivosNoConciliadas(getDb(), f.sociedad_id, f.tipo_libro) };
+  });
+
+  app.get("/api/tesoreria/config", async () => {
+    return { tolerancia: getTolerancia(getDb()) };
+  });
+
+  app.post("/api/tesoreria/config", async (req) => {
+    const b = z.object({ tolerancia: z.number().min(0).max(0.5) }).parse(req.body);
+    getDb().prepare("INSERT INTO config (clave, valor) VALUES ('tolerancia_conciliacion', ?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor")
+      .run(String(b.tolerancia));
+    return { ok: true, tolerancia: b.tolerancia };
   });
 }
